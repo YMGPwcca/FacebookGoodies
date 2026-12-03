@@ -42,6 +42,9 @@ final class MessengerReadControls {
     private static final int OPEN_EMOJI_588 = 0x7f144c19;
     private static final int CLOSE_EMOJI_588_1 = 0x7f144c19;
     private static final int OPEN_EMOJI_588_1 = 0x7f144c1a;
+    private static final int CLOSE_EMOJI_589 = 0x7f144d50;
+    private static final int OPEN_EMOJI_589 = 0x7f144d51;
+    private static final int OPEN_EMOJI_SHEET_589 = 0x7f144b02;
     private final Context app;
     private final ClassLoader loader;
     private final BooleanSupplier enabled;
@@ -554,10 +557,17 @@ final class MessengerReadControls {
         Resources resources = host.getResources();
         String open;
         String close;
+        String sheet = null;
         try {
-            boolean rebuild = build == MessengerBuild.MESSENGER_588_1;
-            open = resources.getString(rebuild ? OPEN_EMOJI_588_1 : OPEN_EMOJI_588);
-            close = resources.getString(rebuild ? CLOSE_EMOJI_588_1 : CLOSE_EMOJI_588);
+            if (build == MessengerBuild.MESSENGER_589) {
+                open = resources.getString(OPEN_EMOJI_589);
+                close = resources.getString(CLOSE_EMOJI_589);
+                sheet = resources.getString(OPEN_EMOJI_SHEET_589);
+            } else {
+                boolean rebuild = build == MessengerBuild.MESSENGER_588_1;
+                open = resources.getString(rebuild ? OPEN_EMOJI_588_1 : OPEN_EMOJI_588);
+                close = resources.getString(rebuild ? CLOSE_EMOJI_588_1 : CLOSE_EMOJI_588);
+            }
         } catch (Resources.NotFoundException missing) {
             return null;
         }
@@ -565,7 +575,8 @@ final class MessengerReadControls {
             View candidate = host.getChildAt(index);
             if (!candidate.isShown() || !candidate.isClickable()) continue;
             CharSequence label = candidate.getContentDescription();
-            if (TextUtils.equals(label, open) || TextUtils.equals(label, close)) return candidate;
+            if (TextUtils.equals(label, open) || TextUtils.equals(label, close)
+                    || sheet != null && TextUtils.equals(label, sheet)) return candidate;
         }
         return null;
     }

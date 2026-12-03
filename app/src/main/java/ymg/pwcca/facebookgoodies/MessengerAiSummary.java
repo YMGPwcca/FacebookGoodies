@@ -35,7 +35,8 @@ final class MessengerAiSummary {
         if (build.is588()) {
             Class<?> lambda = Class.forName(MessengerHostBindings.type588(build, "X.FYO"), false, loader);
             Class<?> controller = Class.forName(MessengerHostBindings.type588(build, "X.59h"), false, loader);
-            int summaryAction = build == MessengerBuild.MESSENGER_588_1 ? 56 : 5;
+            int summaryAction = build == MessengerBuild.MESSENGER_589 ? 58
+                    : build == MessengerBuild.MESSENGER_588_1 ? 56 : 5;
             Field kind = lambda.getDeclaredField("$t");
             kind.setAccessible(true);
             Object unit = Class.forName("kotlin.Unit", false, loader).getField("INSTANCE").get(null);

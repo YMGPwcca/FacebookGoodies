@@ -119,7 +119,8 @@ final class MessengerPrivacyHooks {
             boolean messenger588 = build.is588();
             String callbackName = messenger588 ? MessengerHostBindings.type588(build, "X.Cno") : build == MessengerBuild.MESSENGER_584_1
                     ? "X.FZ1" : MessengerHostBindings.typeName(build, "X.Gmd");
-            int readAction = messenger588 ? 0 : messenger586 ? 4 : messenger585 ? 5 : 3;
+            int readAction = build == MessengerBuild.MESSENGER_589 ? 1
+                    : messenger588 ? 0 : messenger586 ? 4 : messenger585 ? 5 : 3;
             Class<?> callback = Class.forName(callbackName, false, loader);
             Field kind = callback.getDeclaredField("$t");
             Field futureField = callback.getDeclaredField("A03");
@@ -214,7 +215,8 @@ final class MessengerPrivacyHooks {
             if (messenger585 || messenger586 || messenger588) {
                 Class<?> callback = Class.forName(messenger588 ? MessengerHostBindings.type588(build, "X.SSw")
                         : MessengerHostBindings.typeName(build, "X.K4W"), false, loader);
-                int firstStoryReadAction = build == MessengerBuild.MESSENGER_588_1 ? 5
+                int firstStoryReadAction = build == MessengerBuild.MESSENGER_589 ? 6
+                        : build == MessengerBuild.MESSENGER_588_1 ? 5
                         : messenger588 ? 2 : messenger586 ? 1 : 14;
                 Field kind = callback.getDeclaredField("$t");
                 Field futureField = callback.getDeclaredField("A03");

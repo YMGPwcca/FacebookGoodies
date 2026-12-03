@@ -218,6 +218,9 @@ final class MessengerChatMenu {
     }
 
     private Method bottomRenderer(Class<?> sheet) throws ReflectiveOperationException {
+        if (build == MessengerBuild.MESSENGER_589) {
+            return sheet.getDeclaredMethod("A25", Class.forName("X.1Rc", false, loader));
+        }
         if (build == MessengerBuild.MESSENGER_588_1) {
             return sheet.getSuperclass().getDeclaredMethod("A23", Class.forName("X.1PS", false, loader));
         }

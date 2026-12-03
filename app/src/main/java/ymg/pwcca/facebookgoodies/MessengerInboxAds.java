@@ -89,7 +89,7 @@ final class MessengerInboxAds {
                                             AtomicInteger removed) throws ReflectiveOperationException {
         Class<?> threadRow = Class.forName(MessengerHostBindings.type588(build, "X.2Cr"), false, loader);
         Class<?> folderRow = Class.forName(MessengerHostBindings.type588(build, "X.35F"), false, loader);
-        Field threadSummary = threadRow.getDeclaredField("A03");
+        Field threadSummary = threadRow.getDeclaredField(build == MessengerBuild.MESSENGER_589 ? "A02" : "A03");
         Field folderSummary = folderRow.getDeclaredField("A04");
         if (threadSummary.getType() != summaryType || folderSummary.getType() != summaryType)
             throw new NoSuchFieldException("Messenger inbox item summary type changed");

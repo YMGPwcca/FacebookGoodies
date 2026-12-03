@@ -1,7 +1,8 @@
 package ymg.pwcca.facebookgoodies;
 
 enum MessengerBuild {
-    MESSENGER_584_1, MESSENGER_585, MESSENGER_586, MESSENGER_586_REBUILD, MESSENGER_588, MESSENGER_588_1, UNSUPPORTED;
+    MESSENGER_584_1, MESSENGER_585, MESSENGER_586, MESSENGER_586_REBUILD,
+    MESSENGER_588, MESSENGER_588_1, MESSENGER_589, UNSUPPORTED;
 
     static MessengerBuild identify(String versionName, long versionCode) {
         if ("584.1.0.61.98".equals(versionName) && versionCode == 346817021L)
@@ -16,10 +17,14 @@ enum MessengerBuild {
             return MESSENGER_588;
         if ("588.1.0.66.98".equals(versionName) && versionCode == 347617585L)
             return MESSENGER_588_1;
+        if ("589.0.0.118.98".equals(versionName) && versionCode == 347826165L)
+            return MESSENGER_589;
         return UNSUPPORTED;
     }
 
     boolean is586() { return this == MESSENGER_586 || this == MESSENGER_586_REBUILD; }
-    boolean is588() { return this == MESSENGER_588 || this == MESSENGER_588_1; }
+
+    // These builds share the hook entry points introduced in 588.
+    boolean is588() { return this == MESSENGER_588 || this == MESSENGER_588_1 || this == MESSENGER_589; }
 
 }

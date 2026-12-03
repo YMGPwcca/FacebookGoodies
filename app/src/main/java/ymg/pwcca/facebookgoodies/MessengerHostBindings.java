@@ -132,8 +132,9 @@ final class MessengerHostBindings {
         return build.is588() ? type588(build, mapped) : mapped;
     }
 
-    /** Resolves verified 588 base-build types on the 588.1 build. */
+    /** Resolves the 588 binding names for each supported build that uses them. */
     static String type588(MessengerBuild build, String name) throws ClassNotFoundException {
+        if (build == MessengerBuild.MESSENGER_589) return type589(name);
         if (build != MessengerBuild.MESSENGER_588_1) return name;
         return switch (name) {
             case "X.4k4" -> "X.4ro";
@@ -182,6 +183,50 @@ final class MessengerHostBindings {
         };
     }
 
+    private static String type589(String name) throws ClassNotFoundException {
+        return switch (name) {
+            case "X.2dB" -> "X.2pG";
+            case "X.AlY" -> "X.Azp";
+            case "X.4k4" -> "X.4qF";
+            case "X.A0I" -> "X.B7B";
+            case "X.BSa" -> "X.Bkv";
+            case "X.BSk" -> "X.Buj";
+            case "X.4yu" -> "X.4pf";
+            case "X.4RX" -> "X.4ap";
+            case "X.AaM" -> "X.Asc";
+            case "X.28I" -> "X.2ND";
+            case "X.5Ms" -> "X.5Y4";
+            case "X.HVp" -> "X.6A3";
+            case "X.5P8" -> "X.4p5";
+            case "X.Ace" -> "X.Av2";
+            case "X.Acd" -> "X.Av1";
+            case "X.BQ2" -> "X.Bsh";
+            case "X.4zX" -> "X.5lI";
+            case "X.BQ3" -> "X.Bsi";
+            case "X.BPY" -> "X.BsF";
+            case "X.2cv" -> "X.2oy";
+            case "X.FYI" -> "X.4uY";
+            case "X.22A" -> "X.2G2";
+            case "X.7Jx" -> "X.7oi";
+            case "X.2PN" -> "X.2i5";
+            case "X.1Hi" -> "X.1QY";
+            case "X.6rC" -> "X.8iK";
+            case "X.1Fd" -> "X.1J7";
+            case "X.FYO" -> "X.BxQ";
+            case "X.59h" -> "X.5St";
+            case "X.Cno" -> "X.Hkj";
+            case "X.3gn" -> "X.3jq";
+            case "X.6S3" -> "X.BFO";
+            case "X.SSw" -> "X.Xlm";
+            case "X.SJL" -> "X.Xjj";
+            case "X.Ba5" -> "X.BBt";
+            case "X.HVf" -> "X.Hhk";
+            case "X.2Cr" -> "X.2Xn";
+            case "X.35F" -> "X.3AX";
+            default -> throw new ClassNotFoundException("Unmapped Messenger 589 type: " + name);
+        };
+    }
+
     /** Thread list menu controller; 584 keeps a distinct base name. */
     static String menuController(MessengerBuild build) throws ClassNotFoundException {
         if (build == MessengerBuild.MESSENGER_584_1) return "X.4Ts";
@@ -190,6 +235,7 @@ final class MessengerHostBindings {
 
     /** In-thread AI summary floating pill handler. */
     static String summaryPillHandler(MessengerBuild build) {
+        if (build == MessengerBuild.MESSENGER_589) return "X.Aw0";
         if (build == MessengerBuild.MESSENGER_588_1) return "X.AsJ";
         if (build == MessengerBuild.MESSENGER_588) return "X.AYC";
         if (build == MessengerBuild.MESSENGER_584_1) return "X.9XY";
@@ -212,11 +258,27 @@ final class MessengerHostBindings {
     }
 
     static String methodName(MessengerBuild build, String owner, String name) {
+        if (build == MessengerBuild.MESSENGER_589) return release589Method(owner, name);
         if (build == MessengerBuild.MESSENGER_588_1) return release5881Method(owner, name);
         if (build == MessengerBuild.MESSENGER_588) return release588Method(owner, name);
         if (build == MessengerBuild.MESSENGER_586) return releaseMethod(owner, name);
         if (build == MessengerBuild.MESSENGER_586_REBUILD) return rebuildMethod(owner, name);
         return name;
+    }
+
+    private static String release589Method(String owner, String name) {
+        return switch (owner + "." + name) {
+            case "X.Xjj.EFm" -> "Eac";
+            case "X.Bkv.AY8" -> "AiD";
+            case "X.6A3.Cha" -> "DZK";
+            case "X.6A3.D9Z", "X.4uY.D9Z" -> "EE4";
+            case "X.Bsh.A0T" -> "A0H";
+            case "X.Bsh.A0U" -> "A0I";
+            case "X.Azp.Afu" -> "Ak1";
+            case "X.BBt.BTL" -> "Bau";
+            case "com.facebook.litho.ComponentHost.A0U" -> "A0Y";
+            default -> name;
+        };
     }
 
     private static String release5881Method(String owner, String name) {

@@ -149,6 +149,10 @@ final class MessengerMessageBorders {
     }
 
     private void installEncryptedRows585() throws ReflectiveOperationException {
+        if (build == MessengerBuild.MESSENGER_589) {
+            installEncryptedRows589();
+            return;
+        }
         Class<?> component = hostType("X.AQ8");
         Class<?> context = hostType("X.2ED");
         Class<?> renderable = hostType("X.5OQ");
@@ -230,6 +234,64 @@ final class MessengerMessageBorders {
         });
         installedHooks++;
         XposedBridge.log("FacebookGoodies: Messenger 585 encrypted message status hooks installed");
+    }
+
+    private void installEncryptedRows589() throws ReflectiveOperationException {
+        Class<?> component = hostType("X.AQ8");
+        Class<?> context = hostType("X.2ED");
+        Class<?> message = hostType("X.6mm");
+        Class<?> deleted = hostType("X.5Qj");
+        Class<?> wrapper = hostType("X.AS4");
+        Class<?> rowKey = hostType("X.AS3");
+        Field thread = field(component, "A02");
+        Field renderable = field(component, "A0L");
+        Field wrapperKey = field(wrapper, "A02");
+        Field keyId = field(rowKey, "A00");
+        Method getMessage = hostMethod(renderable.getType(), "BTL");
+        Method getId = hostMethod(message, "getId");
+        Method getTime = hostMethod(message, "Cha");
+        Method outgoing = hostMethod(message, "D9Z");
+        Method render = hostMethod(component, "render", context);
+        Method renderWrapper = hostMethod(wrapper, "render", context);
+
+        XposedBridge.hookMethod(render, new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                if (param.getThrowable() != null) return;
+                try {
+                    Object key = thread.get(param.thisObject);
+                    Object value = getMessage.invoke(renderable.get(param.thisObject));
+                    if (key == null || !message.isInstance(value)) return;
+                    String id = (String) getId.invoke(value);
+                    long time = (Long) getTime.invoke(value);
+                    boolean incoming = !(Boolean) outgoing.invoke(value);
+                    if (id == null || id.isEmpty() || time <= 0) return;
+                    synchronized (rows) { rows.put(id, new Row(key.toString(), time, incoming, deleted.isInstance(value))); }
+                    rowIdByComponent.put(param.thisObject, id);
+                    if (param.getResult() != null) rowIdByComponent.put(param.getResult(), id);
+                    reads.observeRenderedMessage(key, time, incoming);
+                    refresh();
+                } catch (ReflectiveOperationException | RuntimeException failure) {
+                    logFailure("589 encrypted row", failure);
+                }
+            }
+        });
+        XposedBridge.hookMethod(renderWrapper, new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                if (param.getThrowable() != null || param.getResult() == null) return;
+                try {
+                    Object key = wrapperKey.get(param.thisObject);
+                    if (!rowKey.isInstance(key)) return;
+                    String id = (String) keyId.get(key);
+                    if (id != null) {
+                        rowIdByComponent.put(param.thisObject, id);
+                        rowIdByComponent.put(param.getResult(), id);
+                    }
+                } catch (IllegalAccessException | RuntimeException failure) {
+                    logFailure("589 encrypted row wrapper", failure);
+                }
+            }
+        });
+        installedHooks += 2;
     }
 
     private void installRowModel585() throws ReflectiveOperationException {
@@ -458,7 +520,16 @@ final class MessengerMessageBorders {
                         unmatchedMountLogs, mappedMountLogs);
             }
         };
-        if (build != MessengerBuild.MESSENGER_588_1) {
+        if (build == MessengerBuild.MESSENGER_589) {
+            Method unmount = componentHost.getDeclaredMethod("A08", componentHost, mountItem, int.class);
+            XposedBridge.hookMethod(unmount, new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) throws IllegalAccessException {
+                    Object content = itemContent.get(param.args[1]);
+                    if (content instanceof View) unbind((View) content);
+                }
+            });
+            installedHooks++;
+        } else if (build != MessengerBuild.MESSENGER_588_1) {
             XposedBridge.hookMethod(hostMethod(componentHost, "A0T", mountItem), mountHook);
             installedHooks++;
         }
@@ -512,7 +583,7 @@ final class MessengerMessageBorders {
         try {
             Object node = itemNode.get(item);
             Object renderUnit = node == null ? null : nodeRenderUnit.get(node);
-            if (renderUnit == null) return;
+            if (!lithoRenderUnit.isInstance(renderUnit)) return;
             Object component = renderComponent.get(renderUnit);
             if (component == null) return;
             boolean mapped;
