@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -45,6 +46,7 @@ final class MessengerReadControls {
     private static final int CLOSE_EMOJI_589 = 0x7f144d50;
     private static final int OPEN_EMOJI_589 = 0x7f144d51;
     private static final int OPEN_EMOJI_SHEET_589 = 0x7f144b02;
+    private static final int OPEN_GALLERY_589 = 0x7f141bbc;
     private final Context app;
     private final ClassLoader loader;
     private final BooleanSupplier enabled;
@@ -74,6 +76,7 @@ final class MessengerReadControls {
     private WeakReference<EditText> currentComposer = new WeakReference<>(null);
     private WeakReference<View> currentEmoji = new WeakReference<>(null);
     private WeakReference<View> badgeHost = new WeakReference<>(null);
+    private WeakReference<View> badgeOverlay = new WeakReference<>(null);
     private Drawable pendingBadge;
     private boolean originalEmojiLongClickable;
     private WeakReference<Activity> currentActivity = new WeakReference<>(null);
@@ -533,6 +536,7 @@ final class MessengerReadControls {
 
     private View findEmoji(EditText editor) {
         if (editor == null || !(editor.getParent() instanceof ViewGroup)) return null;
+        if (build == MessengerBuild.MESSENGER_589) return findReceiptButton589(editor);
         ViewGroup host = (ViewGroup) editor.getParent();
         if (!"com.facebook.litho.ComponentHost".equals(host.getClass().getName())) return null;
         if (build.is588()) return findEmoji588(host);
@@ -557,17 +561,10 @@ final class MessengerReadControls {
         Resources resources = host.getResources();
         String open;
         String close;
-        String sheet = null;
         try {
-            if (build == MessengerBuild.MESSENGER_589) {
-                open = resources.getString(OPEN_EMOJI_589);
-                close = resources.getString(CLOSE_EMOJI_589);
-                sheet = resources.getString(OPEN_EMOJI_SHEET_589);
-            } else {
-                boolean rebuild = build == MessengerBuild.MESSENGER_588_1;
-                open = resources.getString(rebuild ? OPEN_EMOJI_588_1 : OPEN_EMOJI_588);
-                close = resources.getString(rebuild ? CLOSE_EMOJI_588_1 : CLOSE_EMOJI_588);
-            }
+            boolean rebuild = build == MessengerBuild.MESSENGER_588_1;
+            open = resources.getString(rebuild ? OPEN_EMOJI_588_1 : OPEN_EMOJI_588);
+            close = resources.getString(rebuild ? CLOSE_EMOJI_588_1 : CLOSE_EMOJI_588);
         } catch (Resources.NotFoundException missing) {
             return null;
         }
@@ -575,53 +572,104 @@ final class MessengerReadControls {
             View candidate = host.getChildAt(index);
             if (!candidate.isShown() || !candidate.isClickable()) continue;
             CharSequence label = candidate.getContentDescription();
-            if (TextUtils.equals(label, open) || TextUtils.equals(label, close)
-                    || sheet != null && TextUtils.equals(label, sheet)) return candidate;
+            if (TextUtils.equals(label, open) || TextUtils.equals(label, close)) return candidate;
+        }
+        return null;
+    }
+
+    private View findReceiptButton589(EditText editor) {
+        Rect editorBounds = new Rect();
+        if (!editor.getGlobalVisibleRect(editorBounds)) return null;
+        Resources resources = editor.getResources();
+        try {
+            String[] labels = {
+                    resources.getString(OPEN_EMOJI_589), resources.getString(CLOSE_EMOJI_589),
+                    resources.getString(OPEN_EMOJI_SHEET_589)
+            };
+            String[] gallery = {resources.getString(OPEN_GALLERY_589)};
+            ViewParent parent = editor.getParent();
+            View galleryButton = null;
+            for (int depth = 0; depth < 4 && parent instanceof ViewGroup; depth++) {
+                ViewGroup host = (ViewGroup) parent;
+                if (host.getHeight() > editor.getHeight() + dp(editor.getContext(), 88)) break;
+                View button = findComposerAction(host, editorBounds, labels);
+                if (button != null) return button;
+                if (galleryButton == null) galleryButton = findComposerAction(host, editorBounds, gallery);
+                parent = host.getParent();
+            }
+            return galleryButton;
+        } catch (Resources.NotFoundException missing) {
+            return null;
+        }
+    }
+
+    private View findComposerAction(View view, Rect editorBounds, String[] labels) {
+        Rect bounds = new Rect();
+        if (!view.isShown() || !view.getGlobalVisibleRect(bounds)
+                || bounds.bottom <= editorBounds.top || bounds.top >= editorBounds.bottom) return null;
+        if (view.isClickable()) {
+            for (String label : labels) {
+                if (TextUtils.equals(view.getContentDescription(), label)) return view;
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                View button = findComposerAction(group.getChildAt(index), editorBounds, labels);
+                if (button != null) return button;
+            }
         }
         return null;
     }
 
     private void setNoticeVisible(View emoji, boolean visible) {
-        View host = badgeHost.get();
-        if (!visible) {
-            if (pendingBadge != null) {
-                if (host != null) {
-                    host.getOverlay().remove(pendingBadge);
-                    host.setLongClickable(originalEmojiLongClickable);
-                }
-                pendingBadge = null;
-                badgeHost = new WeakReference<>(null);
-            }
-            return;
-        }
-        if (pendingBadge != null && host != emoji) {
-            if (host != null) {
-                host.getOverlay().remove(pendingBadge);
-                host.setLongClickable(originalEmojiLongClickable);
-            }
-            pendingBadge = null;
-        }
+        View overlay = build == MessengerBuild.MESSENGER_589 && emoji != null ? emoji.getRootView() : emoji;
+        if (!visible || badgeHost.get() != emoji || badgeOverlay.get() != overlay) removeBadge();
+        if (!visible) return;
         if (pendingBadge == null) {
             originalEmojiLongClickable = emoji.isLongClickable();
             GradientDrawable badge = new GradientDrawable();
             badge.setShape(GradientDrawable.OVAL);
             EditText editor = currentComposer.get();
-            badge.setColor(editor == null ? 0xff276cff : editor.getHighlightColor() | 0xff000000);
+            badge.setColor(editor == null || build == MessengerBuild.MESSENGER_589
+                    ? 0xff276cff : editor.getHighlightColor() | 0xff000000);
             badge.setStroke(dp(emoji.getContext(), 1), Color.WHITE);
             pendingBadge = badge;
             badgeHost = new WeakReference<>(emoji);
+            badgeOverlay = new WeakReference<>(overlay);
             if (badgeMounts.incrementAndGet() <= 3)
                 XposedBridge.log("FacebookGoodies: Messenger seen badge mounted");
         }
         // Messenger can reuse the composer view while clearing or replacing its overlay.
         // Reattaching makes this refresh safe when the view identity stays the same.
-        emoji.getOverlay().remove(pendingBadge);
-        emoji.getOverlay().add(pendingBadge);
         int size = dp(emoji.getContext(), 9);
         int inset = dp(emoji.getContext(), 1);
-        pendingBadge.setBounds(emoji.getWidth() - size - inset, inset, emoji.getWidth() - inset, inset + size);
+        int right = emoji.getWidth() - inset;
+        int top = inset;
+        if (overlay != emoji) {
+            int[] buttonPosition = new int[2];
+            int[] overlayPosition = new int[2];
+            emoji.getLocationInWindow(buttonPosition);
+            overlay.getLocationInWindow(overlayPosition);
+            right += buttonPosition[0] - overlayPosition[0];
+            top += buttonPosition[1] - overlayPosition[1];
+        }
+        pendingBadge.setBounds(right - size, top, right, top + size);
+        overlay.getOverlay().remove(pendingBadge);
+        overlay.getOverlay().add(pendingBadge);
         emoji.setLongClickable(true);
-        emoji.invalidate();
+        overlay.invalidate();
+    }
+
+    private void removeBadge() {
+        if (pendingBadge == null) return;
+        View overlay = badgeOverlay.get();
+        if (overlay != null) overlay.getOverlay().remove(pendingBadge);
+        View button = badgeHost.get();
+        if (button != null) button.setLongClickable(originalEmojiLongClickable);
+        pendingBadge = null;
+        badgeHost = new WeakReference<>(null);
+        badgeOverlay = new WeakReference<>(null);
     }
 
     private void sendForCurrentThread() {

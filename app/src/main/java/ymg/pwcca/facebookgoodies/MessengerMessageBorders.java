@@ -23,6 +23,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -96,6 +97,10 @@ final class MessengerMessageBorders {
             if (build.is588()) {
                 try { installTombstoneRows588(); }
                 catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { logFailure("tombstone rows", failure); }
+            }
+            if (build == MessengerBuild.MESSENGER_589) {
+                try { installGroupedRows589(); }
+                catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { logFailure("589 grouped rows", failure); }
             }
             try { installEncryptedRows585(); }
             catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { logFailure("585 encrypted rows", failure); }
@@ -245,6 +250,8 @@ final class MessengerMessageBorders {
         Class<?> rowKey = hostType("X.AS3");
         Field thread = field(component, "A02");
         Field renderable = field(component, "A0L");
+        Field content = field(component, "A0T");
+        Field wrapperContent = field(wrapper, "A01");
         Field wrapperKey = field(wrapper, "A02");
         Field keyId = field(rowKey, "A00");
         Method getMessage = hostMethod(renderable.getType(), "BTL");
@@ -267,6 +274,8 @@ final class MessengerMessageBorders {
                     if (id == null || id.isEmpty() || time <= 0) return;
                     synchronized (rows) { rows.put(id, new Row(key.toString(), time, incoming, deleted.isInstance(value))); }
                     rowIdByComponent.put(param.thisObject, id);
+                    Object inner = content.get(param.thisObject);
+                    if (inner != null) rowIdByComponent.put(inner, id);
                     if (param.getResult() != null) rowIdByComponent.put(param.getResult(), id);
                     reads.observeRenderedMessage(key, time, incoming);
                     refresh();
@@ -285,6 +294,8 @@ final class MessengerMessageBorders {
                     if (id != null) {
                         rowIdByComponent.put(param.thisObject, id);
                         rowIdByComponent.put(param.getResult(), id);
+                        Object inner = wrapperContent.get(param.thisObject);
+                        if (inner != null) rowIdByComponent.put(inner, id);
                     }
                 } catch (IllegalAccessException | RuntimeException failure) {
                     logFailure("589 encrypted row wrapper", failure);
@@ -292,6 +303,93 @@ final class MessengerMessageBorders {
             }
         });
         installedHooks += 2;
+    }
+
+    private void installGroupedRows589() throws ReflectiveOperationException {
+        Class<?> section = Class.forName("X.5o6", false, loader);
+        Class<?> group = Class.forName("X.5Vn", false, loader);
+        Class<?> event = hostType("X.515");
+        Class<?> model = hostType("X.50R");
+        Class<?> rendered = hostType("X.2Qp");
+        Class<?> lithoView = hostType("com.facebook.litho.LithoView");
+        Class<?> componentTree = hostType("com.facebook.litho.ComponentTree");
+        Class<?> message = hostType("X.6mm");
+        Class<?> deleted = hostType("X.5Qj");
+        Field sectionModel = field(section, "A0I");
+        Field thread = field(model, "A03");
+        Field renderedComponent = field(rendered, "A00");
+        Field rowMessage = field(group, "A04");
+        Field viewTree = field(lithoView, "A01");
+        Method getMessage = hostMethod(rowMessage.getType(), "BTL");
+        Method getId = hostMethod(message, "getId");
+        Method getTime = hostMethod(message, "Cha");
+        Method outgoing = hostMethod(message, "D9Z");
+        Method rootComponent = componentTree.getDeclaredMethod("A0O");
+        Method renderRow = section.getDeclaredMethod("A0I", event, Object.class);
+        Method layout = lithoView.getDeclaredMethod("A0p", int.class, int.class, int.class, int.class);
+        Method setTree = lithoView.getDeclaredMethod("A14", componentTree, boolean.class);
+        Method draw = hostType("com.facebook.litho.ComponentHost").getDeclaredMethod("dispatchDraw", Canvas.class);
+
+        XposedBridge.hookMethod(renderRow, new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                if (!rendered.isInstance(param.getResult())) return;
+                try {
+                    Object component = renderedComponent.get(param.getResult());
+                    Object threadModel = sectionModel.get(param.thisObject);
+                    if (!group.isInstance(component) || !model.isInstance(threadModel)) return;
+                    Object key = thread.get(threadModel);
+                    Object value = getMessage.invoke(rowMessage.get(component));
+                    if (key == null || !message.isInstance(value)) return;
+                    String id = (String) getId.invoke(value);
+                    long time = (Long) getTime.invoke(value);
+                    boolean incoming = !(Boolean) outgoing.invoke(value);
+                    if (id == null || id.isEmpty() || time <= 0) return;
+                    synchronized (rows) {
+                        rows.put(id, new Row(key.toString(), time, incoming, deleted.isInstance(value)));
+                    }
+                    reads.observeRenderedMessage(key, time, incoming);
+                    refresh();
+                    if (observedRows.incrementAndGet() <= 3)
+                        XposedBridge.log("FacebookGoodies: Messenger 589 grouped row mapped");
+                } catch (ReflectiveOperationException | RuntimeException failure) {
+                    logFailure("589 grouped row", failure);
+                }
+            }
+        });
+        XC_MethodHook bindGroupedRow = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                if (param.hasThrowable()) return;
+                View view = (View) param.thisObject;
+                try {
+                    Object tree = viewTree.get(view);
+                    Object component = tree == null ? null : rootComponent.invoke(tree);
+                    if (!group.isInstance(component)) {
+                        unbind(view);
+                        return;
+                    }
+                    Object value = getMessage.invoke(rowMessage.get(component));
+                    String id = message.isInstance(value) ? (String) getId.invoke(value) : null;
+                    Bound previous = bound.get(view);
+                    if (id == null || id.isEmpty()) unbind(view);
+                    else if (previous == null || !id.equals(previous.id)) bindRow(view, id);
+                } catch (ReflectiveOperationException | RuntimeException failure) {
+                    logFailure("589 grouped row layout", failure);
+                }
+            }
+        };
+        XposedBridge.hookMethod(layout, bindGroupedRow);
+        XposedBridge.hookMethod(setTree, bindGroupedRow);
+        XposedBridge.hookMethod(draw, new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                if (param.hasThrowable()) return;
+                Bound binding = bound.get(param.thisObject);
+                if (binding == null || binding.style == 0 || binding.marker == null) return;
+                View row = (View) param.thisObject;
+                positionMarker(binding, row);
+                binding.marker.draw((Canvas) param.args[0]);
+            }
+        });
+        installedHooks += 4;
     }
 
     private void installRowModel585() throws ReflectiveOperationException {
@@ -591,6 +689,11 @@ final class MessengerMessageBorders {
             synchronized (rowIdByComponent) {
                 mapped = rowIdByComponent.containsKey(component);
                 id = rowIdByComponent.get(component);
+                if (!mapped && build == MessengerBuild.MESSENGER_589) {
+                    id = mountedMessageAncestor(nodeParent.get(node), nodeRenderUnit,
+                            renderComponent, lithoRenderUnit, nodeParent);
+                    mapped = id != null;
+                }
             }
             if (!mapped) {
                 if (unmatchedMountLogs.incrementAndGet() <= 50) {
@@ -614,6 +717,14 @@ final class MessengerMessageBorders {
             Object content = itemContent.get(item);
             if (!(content instanceof View)) return;
             View view = (View) content;
+            if (build == MessengerBuild.MESSENGER_589 && id != null && !id.isEmpty()) {
+                for (Map.Entry<View, Bound> entry : new ArrayList<>(bound.entrySet())) {
+                    View existing = entry.getKey();
+                    if (existing == null || existing == view || !id.equals(entry.getValue().id)) continue;
+                    if (inside(existing, view)) unbind(existing);
+                    else if (existing.isShown() && existing.getRootView() == view.getRootView()) return;
+                }
+            }
             if (mappedMountLogs.incrementAndGet() <= 200)
                 XposedBridge.log("FacebookGoodies: Messenger 585 mount component mapped hasId="
                         + (id != null && !id.isEmpty()) + " content=" + content.getClass().getName());
@@ -622,6 +733,20 @@ final class MessengerMessageBorders {
         } catch (ReflectiveOperationException | RuntimeException failure) {
             logFailure("585 row mount", failure);
         }
+    }
+
+    private String mountedMessageAncestor(Object node, Field nodeRenderUnit, Field renderComponent,
+                                          Class<?> lithoRenderUnit, Field nodeParent)
+            throws IllegalAccessException {
+        for (int depth = 0; node != null && depth < 8; depth++) {
+            Object unit = nodeRenderUnit.get(node);
+            if (lithoRenderUnit.isInstance(unit)) {
+                String id = rowIdByComponent.get(renderComponent.get(unit));
+                if (id != null) return id;
+            }
+            node = nodeParent.get(node);
+        }
+        return null;
     }
 
     private void installRowModel() {
@@ -778,7 +903,12 @@ final class MessengerMessageBorders {
         unbind(view);
         Bound binding = new Bound(id, view);
         bound.put(view, binding);
-        view.post(() -> attachMarker(view, binding));
+        if (build == MessengerBuild.MESSENGER_589) {
+            binding.marker = new StatusMarker();
+            update(binding);
+        } else {
+            view.post(() -> attachMarker(view, binding));
+        }
         reads.requestChatScan();
         if (mountedRows.incrementAndGet() <= 3)
             XposedBridge.log("FacebookGoodies: Messenger message row mounted");
@@ -792,7 +922,7 @@ final class MessengerMessageBorders {
         binding.host = new WeakReference<>(host);
         binding.marker = new StatusMarker();
         binding.layoutListener = (v, left, top, right, bottom,
-                oldLeft, oldTop, oldRight, oldBottom) -> positionMarker(binding);
+                oldLeft, oldTop, oldRight, oldBottom) -> positionMarker(binding, host);
         row.addOnLayoutChangeListener(binding.layoutListener);
         update(binding);
         reads.requestChatScan();
@@ -800,23 +930,28 @@ final class MessengerMessageBorders {
             XposedBridge.log("FacebookGoodies: Messenger message status marker attached");
     }
 
-    private void positionMarker(Bound binding) {
+    private void positionMarker(Bound binding, View host) {
         View row = binding.row.get();
-        ViewGroup host = binding.host.get();
-        if (row == null || host == null || binding.marker == null) return;
+        if (row == null || binding.marker == null) return;
+        float density = row.getResources().getDisplayMetrics().density;
+        boolean groupedRow = build == MessengerBuild.MESSENGER_589;
+        View anchor = groupedRow ? incomingBubble589(row, Math.round(48 * density), Math.round(24 * density)) : row;
+        if (anchor == null) {
+            binding.marker.setBounds(0, 0, 0, 0);
+            return;
+        }
         int[] rowPoint = new int[2];
         int[] hostPoint = new int[2];
-        row.getLocationOnScreen(rowPoint);
+        anchor.getLocationOnScreen(rowPoint);
         host.getLocationOnScreen(hostPoint);
-        float density = row.getResources().getDisplayMetrics().density;
         int size = Math.round(16 * density);
         int gap = Math.round(5 * density);
         int height = binding.style == 3 ? size * 2 + Math.round(2 * density) : size;
         int left = rowPoint[0] - hostPoint[0];
         int x = Math.max(gap, left - size / 2);
         int contentTop = 0;
-        int contentHeight = row.getHeight();
-        if (row instanceof ViewGroup) {
+        int contentHeight = anchor.getHeight();
+        if (!groupedRow && row instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) row;
             for (int index = 0; index < group.getChildCount(); index++) {
                 View child = group.getChildAt(index);
@@ -829,9 +964,35 @@ final class MessengerMessageBorders {
                 }
             }
         }
-        int y = rowPoint[1] - hostPoint[1]
-                + contentTop + (contentHeight - height) / 2;
+        int top = contentTop + (contentHeight - height) / 2;
+        int y = rowPoint[1] - hostPoint[1] + top;
         binding.marker.setBounds(x, y, x + size, y + height);
+    }
+
+    private static View incomingBubble589(View row, int leadingInset, int minimumHeight) {
+        if (!(row instanceof ViewGroup)) return null;
+        ViewGroup container = (ViewGroup) row;
+        if ("com.facebook.litho.LithoView".equals(row.getClass().getName())) {
+            for (int index = 0; index < container.getChildCount(); index++) {
+                View child = container.getChildAt(index);
+                if (child instanceof ViewGroup && child.getWidth() == row.getWidth() && child.isShown()) {
+                    container = (ViewGroup) child;
+                    break;
+                }
+            }
+        }
+        View bubble = null;
+        int area = 0;
+        for (int index = 0; index < container.getChildCount(); index++) {
+            View child = container.getChildAt(index);
+            if (!(child instanceof ViewGroup) || !child.isShown() || child.getHeight() < minimumHeight
+                    || child.getLeft() < leadingInset || child.getLeft() >= container.getWidth() / 2) continue;
+            int candidateArea = child.getWidth() * child.getHeight();
+            if (candidateArea <= area) continue;
+            bubble = child;
+            area = candidateArea;
+        }
+        return bubble;
     }
 
     private void unbind(View view) {
@@ -840,6 +1001,7 @@ final class MessengerMessageBorders {
         ViewGroup host = binding.host.get();
         if (host != null && binding.marker != null) host.getOverlay().remove(binding.marker);
         if (binding.layoutListener != null) view.removeOnLayoutChangeListener(binding.layoutListener);
+        if (build == MessengerBuild.MESSENGER_589 && binding.style != 0) view.invalidate();
     }
 
     void refresh() {
@@ -868,6 +1030,14 @@ final class MessengerMessageBorders {
                     + " style=" + style);
         int previousStyle = binding.style;
         binding.style = style;
+        if (build == MessengerBuild.MESSENGER_589) {
+            if (previousStyle != style && binding.marker != null) {
+                binding.marker.style(style);
+                View view = binding.row.get();
+                if (view != null) view.invalidate();
+            }
+            return;
+        }
         ViewGroup host = binding.host.get();
         if (host == null || binding.marker == null) return;
         if (previousStyle == style && binding.visible == (style != 0)) return;
@@ -875,7 +1045,7 @@ final class MessengerMessageBorders {
         binding.visible = false;
         if (style == 0) return;
         binding.marker.style(style);
-        positionMarker(binding);
+        positionMarker(binding, host);
         host.getOverlay().add(binding.marker);
         binding.visible = true;
     }
