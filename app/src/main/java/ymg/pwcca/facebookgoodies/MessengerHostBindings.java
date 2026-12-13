@@ -134,7 +134,7 @@ final class MessengerHostBindings {
 
     /** Resolves the 588 binding names for each supported build that uses them. */
     static String type588(MessengerBuild build, String name) throws ClassNotFoundException {
-        if (build == MessengerBuild.MESSENGER_589) return type589(name);
+        if (build.usesGroupedRows()) return groupedType(build, type589(name));
         if (build != MessengerBuild.MESSENGER_588_1) return name;
         return switch (name) {
             case "X.4k4" -> "X.4ro";
@@ -181,6 +181,10 @@ final class MessengerHostBindings {
             case "X.35F" -> "X.382";
             default -> throw new ClassNotFoundException("Unmapped Messenger 588.1 type: " + name);
         };
+    }
+
+    static String groupedType(MessengerBuild build, String name589) {
+        return build == MessengerBuild.MESSENGER_590 ? Messenger590Bindings.typeName(name589) : name589;
     }
 
     private static String type589(String name) throws ClassNotFoundException {
@@ -235,7 +239,7 @@ final class MessengerHostBindings {
 
     /** In-thread AI summary floating pill handler. */
     static String summaryPillHandler(MessengerBuild build) {
-        if (build == MessengerBuild.MESSENGER_589) return "X.Aw0";
+        if (build.usesGroupedRows()) return groupedType(build, "X.Aw0");
         if (build == MessengerBuild.MESSENGER_588_1) return "X.AsJ";
         if (build == MessengerBuild.MESSENGER_588) return "X.AYC";
         if (build == MessengerBuild.MESSENGER_584_1) return "X.9XY";
@@ -258,6 +262,7 @@ final class MessengerHostBindings {
     }
 
     static String methodName(MessengerBuild build, String owner, String name) {
+        if (build == MessengerBuild.MESSENGER_590) return Messenger590Bindings.methodName(owner, name);
         if (build == MessengerBuild.MESSENGER_589) return release589Method(owner, name);
         if (build == MessengerBuild.MESSENGER_588_1) return release5881Method(owner, name);
         if (build == MessengerBuild.MESSENGER_588) return release588Method(owner, name);

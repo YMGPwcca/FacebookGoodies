@@ -11,8 +11,11 @@ final class ThreadsMidcardPolicy {
     }
     static boolean matches(Object item,Method midcard,Method payload,Method type) {
         try {
-            if(item==null)return false;
-            Object container=midcard.invoke(item);
+            return item!=null && matchesContainer(midcard.invoke(item),payload,type);
+        } catch(ReflectiveOperationException | RuntimeException failed) { return false; }
+    }
+    static boolean matchesContainer(Object container,Method payload,Method type) {
+        try {
             Object card=container==null?null:payload.invoke(container);
             Object kind=card==null?null:type.invoke(card);
             return kind instanceof Enum && "THREADS_MIDCARD".equals(((Enum<?>)kind).name());

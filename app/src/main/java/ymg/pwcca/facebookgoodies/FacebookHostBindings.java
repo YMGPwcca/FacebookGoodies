@@ -3,25 +3,29 @@ package ymg.pwcca.facebookgoodies;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-/** Resolves the shared Facebook hooks against the exact 587 and 588 host builds. */
+/** Resolves the shared Facebook hooks against an exact host build. */
 final class FacebookHostBindings {
     private final ClassLoader loader;
-    private final boolean release588;
+    private final FacebookBuild build;
 
     FacebookHostBindings(ClassLoader loader, FacebookBuild build) {
         this.loader = loader;
-        this.release588 = build == FacebookBuild.FACEBOOK_588;
+        this.build = build;
     }
 
     ClassLoader loader() { return loader; }
-    boolean is588() { return release588; }
+    boolean hasTopStoriesRenderer() { return build != FacebookBuild.FACEBOOK_587; }
+    boolean is589() { return build == FacebookBuild.FACEBOOK_589; }
+    boolean is590() { return build == FacebookBuild.FACEBOOK_590; }
 
     Class<?> type(String name) throws ClassNotFoundException {
         return Class.forName(typeName(name), false, loader);
     }
 
     String typeName(String name) {
-        if (!release588) return name;
+        if (is590()) return Facebook590Bindings.typeName(name);
+        if (build == FacebookBuild.FACEBOOK_589) return Facebook589Bindings.typeName(name);
+        if (build != FacebookBuild.FACEBOOK_588) return name;
         return switch (name) {
             case "X.01Kp" -> "X.01I1";
             case "X.01Kv" -> "X.01IF";
@@ -105,7 +109,9 @@ final class FacebookHostBindings {
     }
 
     String methodName(Class<?> owner, String name) {
-        if (!release588) return name;
+        if (is590()) return Facebook590Bindings.methodName(owner, name);
+        if (build == FacebookBuild.FACEBOOK_589) return Facebook589Bindings.methodName(owner, name);
+        if (build != FacebookBuild.FACEBOOK_588) return name;
         return switch (owner.getName() + "." + name) {
             case "X.02EL.Bkr", "X.0NF3.Bkr", "X.0NF4.Bkr" -> "BrX";
             case "X.02EJ.AAb" -> "ABx";
@@ -142,7 +148,11 @@ final class FacebookHostBindings {
     }
 
     Field field(Class<?> owner, String name) throws NoSuchFieldException {
-        if (release588) {
+        if (is590()) {
+            name = Facebook590Bindings.fieldName(owner, name);
+        } else if (build == FacebookBuild.FACEBOOK_589) {
+            name = Facebook589Bindings.fieldName(owner, name);
+        } else if (build == FacebookBuild.FACEBOOK_588) {
             name = switch (owner.getName() + "." + name) {
                 case "X.03G1.A0A" -> "A0B";
                 case "X.03lJ.A01" -> "A02";

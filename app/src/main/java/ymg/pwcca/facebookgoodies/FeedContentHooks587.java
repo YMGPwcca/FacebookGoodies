@@ -12,7 +12,7 @@ final class FeedContentHooks587 {
     static void install(FacebookHostBindings loader, HostState state) {
         topTray(loader, "A00", "X.01r0", state);
         topTray(loader, "A01", "X.04gF", state);
-        if (loader.is588()) storiesComponent(loader, "X.02us", true, state);
+        if (loader.hasTopStoriesRenderer()) storiesComponent(loader, "X.02us", true, state);
         storiesComponent(loader, "X.0Biy", false, state);
         ThreadsVideoHooks587.install(loader, state);
     }
@@ -47,7 +47,7 @@ final class FeedContentHooks587 {
             Constructor<?> empty = loader.type("X.02Cy").getDeclaredConstructor();
             if (!render.getReturnType().getName().equals(loader.typeName("X.01Kp")) || !render.getReturnType().isAssignableFrom(empty.getDeclaringClass()))
                 throw new NoSuchMethodException("Stories render contract mismatch");
-            // The 588 top renderer also serves other tabs. A null feed defaults to News Feed.
+            // The top renderer also serves other tabs. A null feed defaults to News Feed.
             Field feed = top ? owner.getDeclaredField("A00") : null;
             Object newsFeed = top ? loader.type("com.facebook.api.feedtype.FeedType").getField("A0h").get(null) : null;
             if (feed != null) {

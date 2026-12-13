@@ -50,8 +50,9 @@ public final class FacebookModule implements IXposedHookLoadPackage {
         else if (build == FacebookBuild.FACEBOOK_583) install583(app, loader, state);
         else if (build == FacebookBuild.FACEBOOK_585) install585(app, loader, state, build);
         else if (build == FacebookBuild.FACEBOOK_586) install586(app, loader, state, build);
-        else if (build == FacebookBuild.FACEBOOK_587 || build == FacebookBuild.FACEBOOK_588)
-            install587Or588(app, new FacebookHostBindings(loader, build), state);
+        else if (build == FacebookBuild.FACEBOOK_587 || build == FacebookBuild.FACEBOOK_588
+                || build == FacebookBuild.FACEBOOK_589 || build == FacebookBuild.FACEBOOK_590)
+            installSharedFacebookHooks(app, new FacebookHostBindings(loader, build), state);
         else install584(app, loader, state, build);
         try { PrivacyHooks.install(loader, state); } catch (RuntimeException | LinkageError failure) { state.failure("privacy-install"); }
         try { VideoColorRangeHooks.install(loader, state); } catch (RuntimeException | LinkageError failure) { state.failure("video-range-install"); }
@@ -88,7 +89,7 @@ public final class FacebookModule implements IXposedHookLoadPackage {
         FeedContentHooks586.install(loader, state, build);
         VideoDownloadHooks586.install(app, loader, state);
     }
-    private static void install587Or588(Application app, FacebookHostBindings loader, HostState state) {
+    private static void installSharedFacebookHooks(Application app, FacebookHostBindings loader, HostState state) {
         try { AdHooks587.install(loader, state); } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { state.failure("feed-install"); }
         VideoAdHooks587.install(loader, state);
         FeedContentHooks587.install(loader, state);
@@ -113,7 +114,7 @@ public final class FacebookModule implements IXposedHookLoadPackage {
             XposedBridge.log("FacebookGoodies: Messenger build unavailable");
             return;
         }
-        boolean aiFabInstalled = false;
+        int aiHooks = 0;
         boolean hideAi = true;
         try {
             android.os.Bundle config = app.getContentResolver().call(SettingsProvider.URI, "config", null, null);
@@ -121,13 +122,12 @@ public final class FacebookModule implements IXposedHookLoadPackage {
         } catch (RuntimeException ignored) { }
         if (hideAi) {
             try {
-                MessengerAiFabHooks.install(app.getClassLoader(), build);
-                aiFabInstalled = true;
-                XposedBridge.log("FacebookGoodies: Messenger AI FAB hook installed");
+                aiHooks = MessengerAiFabHooks.install(app.getClassLoader(), build);
+                XposedBridge.log("FacebookGoodies: Messenger AI button hooks=" + aiHooks);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
                 XposedBridge.log("FacebookGoodies: Messenger AI FAB hook unavailable");
             }
         }
-        MessengerPrivacyHooks.install(app, app.getClassLoader(), aiFabInstalled, build);
+        MessengerPrivacyHooks.install(app, app.getClassLoader(), aiHooks, build);
     }
 }

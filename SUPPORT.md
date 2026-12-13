@@ -15,6 +15,9 @@ These hooks target Facebook for Android (`com.facebook.katana`):
 | **586.0.0.52.53** | **476217123** | Android 11 |
 | **587.0.0.39.55** | **707414483** | Android 11 |
 | **588.0.0.42.55** | **707615136** | Android 11 |
+| **589.0.0.103.55** | **707827228** | Android 11 |
+| **590.0.0.54.111** | **708024687** | Android 11 |
+| **590.1.0.55.111** | **708024990** | Android 11 |
 
 ## Messenger
 
@@ -26,6 +29,7 @@ These hooks target Facebook for Android (`com.facebook.katana`):
 | **588.0.0.20.98** | **347610371** | Android 9 |
 | **588.1.0.66.98** | **347617585** | Android 9 |
 | **589.0.0.118.98** | **347826165** | Android 9 |
+| **590.0.0.61.199** | **348023593** | Android 9 |
 
 Add Messenger to the module's LSPosed scope separately.
 
@@ -60,7 +64,7 @@ Starting with 1.5.0, new features target the newest host builds. Older supported
 | **Hide active status** | On | Hides your online status. Friends' active status may also disappear. |
 | **Hide inbox ads** | On | Removes sponsored conversations from the chat list. |
 | **Per-chat read receipts** | Off | Long-press a conversation and choose **Read receipts: On/Off** to let that chat send seen while **Hide read receipts** is on. |
-| **Hide Meta AI button** | On | Removes the floating Meta AI button. Restart Messenger after changing it. |
+| **Hide Meta AI button** | On | Removes the floating Meta AI button and, on Messenger 590, the Meta AI tab. Restart Messenger after changing it. |
 | **Hide AI summary pill** | On | Removes the **Summarize unread messages** prompt in chats. |
 
 ## Outside the feature set

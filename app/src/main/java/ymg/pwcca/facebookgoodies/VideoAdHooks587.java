@@ -5,7 +5,7 @@ import java.lang.reflect.Method;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 
-/** Ad-only pool, completion and banner hooks for Facebook 587 and 588. */
+/** Shared ad-only pool, completion and banner hooks. */
 final class VideoAdHooks587 {
     private static final String[] SELECT = {"X.05z2", "X.03Wk", "java.util.List", "int"};
     private static final String[] SELECT_VALIDATED = {
@@ -22,10 +22,12 @@ final class VideoAdHooks587 {
                     null, VideoAdPolicy.Surface.VIDEO, state));
         }
         VideoAdResponses587.install(loader, state);
-        attempt("reels-completion", state, () -> reelsCompletion(loader, "X.0Uk0", state));
-        // This sibling used the inherited callback implementation in 585; 586 declares the same
-        // callback pair on the concrete class, so restrict the hook to that receiver.
-        attempt("reels-completion-inherited", state, () -> reelsCompletion(loader, "X.0Uk1", state));
+        if (loader.is589()) {
+            attempt("reels-completion", state, () -> sharedReelsCompletion(loader, state));
+        } else {
+            attempt("reels-completion", state, () -> reelsCompletion(loader, "X.0Uk0", state));
+            attempt("reels-completion-inherited", state, () -> reelsCompletion(loader, "X.0Uk1", state));
+        }
         VideoAdMetadataHooks587.install(loader, state);
         attempt("reels-banner", state, () -> reelsBanner(loader, state));
         ReelsOverlayHooks587.install(loader, state);
@@ -71,9 +73,31 @@ final class VideoAdHooks587 {
         Method success = method(loader, owner, "A02", "void", new String[]{"X.0Wcj"});
         Method noAd = method(loader, owner, "A01", "void", new String[]{});
         Class<?> receiver = loader.type(owner);
+        hookCompletion(success, noAd, receiver, null, state);
+    }
+
+    private static void sharedReelsCompletion(FacebookHostBindings loader, HostState state)
+            throws ReflectiveOperationException {
+        Class<?> primary = loader.type("X.0Uk0");
+        Class<?> secondary = loader.type("X.0Uk1");
+        Class<?> common = primary.getSuperclass();
+        if (common != secondary.getSuperclass())
+            throw new NoSuchMethodException("Reels callbacks no longer share a parent");
+        Method success = loader.method(common, "A03", loader.type("X.0Wcj"));
+        Method noAd = loader.method(common, "A02");
+        if (success.getReturnType() != void.class || noAd.getReturnType() != void.class)
+            throw new NoSuchMethodException("Reels completion contract mismatch");
+        success.setAccessible(true);
+        noAd.setAccessible(true);
+        hookCompletion(success, noAd, primary, secondary, state);
+    }
+
+    private static void hookCompletion(Method success, Method noAd, Class<?> primary,
+                                       Class<?> secondary, HostState state) {
         register(success, state, new XC_MethodHook() {
             @Override protected void beforeHookedMethod(MethodHookParam param) {
-                if (!state.options.ads || !receiver.isInstance(param.thisObject)) return;
+                if (!state.options.ads || (!primary.isInstance(param.thisObject)
+                        && (secondary == null || !secondary.isInstance(param.thisObject)))) return;
                 try {
                     // The native no-ad path clears fetch state and completes the request.
                     noAd.invoke(param.thisObject);

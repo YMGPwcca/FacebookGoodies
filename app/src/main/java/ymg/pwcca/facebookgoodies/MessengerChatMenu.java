@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -43,9 +44,10 @@ final class MessengerChatMenu {
     private final Map<Object, String> threads = new WeakHashMap<>();
     private final Map<Object, Object> injected = new WeakHashMap<>();
     private final Map<Object, String> sheetThreads = new WeakHashMap<>();
-    private final Map<Object, Object> sheetFragments = new WeakHashMap<>();
+    private final Map<Object, WeakReference<Object>> sheetFragments = new WeakHashMap<>();
     private final Map<Object, Object> sheetComponents = new WeakHashMap<>();
     private Field sheetBuilder;
+    private Method menuOpener;
     private final Set<Class<?>> callbackHooks = Collections.synchronizedSet(new HashSet<>());
     private Plan plan;
     private BottomShape bottom;
@@ -104,6 +106,7 @@ final class MessengerChatMenu {
                 opener = method;
             }
             if (opener == null) throw new NoSuchMethodException("thread menu opener not found");
+            menuOpener = opener;
 
             final Field itemField = items;
             final Class<?> functionType = function0;
@@ -188,6 +191,30 @@ final class MessengerChatMenu {
 
     private int installBottomSheet() {
         try {
+            if (build.usesGroupedRows()) {
+                if (menuOpener == null) throw new NoSuchMethodException("thread menu opener not found");
+                Field currentSheet = menuOpener.getDeclaringClass().getDeclaredField("A02");
+                currentSheet.setAccessible(true);
+                Field builder = currentSheet.getType().getDeclaredField("A00");
+                builder.setAccessible(true);
+                // The opener queues the fragment transaction before the sheet builds its rows.
+                XposedBridge.hookMethod(menuOpener, new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) throws IllegalAccessException {
+                        if (param.args[0] == null && hidden.getAsBoolean()) {
+                            param.setObjectExtra("previousSheet", currentSheet.get(param.args[5]));
+                        }
+                    }
+
+                    @Override protected void afterHookedMethod(MethodHookParam param) throws IllegalAccessException {
+                        if (param.hasThrowable() || param.args[0] != null || !hidden.getAsBoolean()) return;
+                        Object sheet = currentSheet.get(param.args[5]);
+                        if (sheet != null && sheet != param.getObjectExtra("previousSheet"))
+                            injectBottomItem(sheet, builder);
+                    }
+                });
+                XposedBridge.log("FacebookGoodies: Messenger bottom menu hook installed");
+                return 1;
+            }
             Class<?> sheet = Class.forName(SHEET, false, loader);
             Field[] fields = sheet.getDeclaredFields();
             if (fields.length != 1) throw new NoSuchFieldException("bottom sheet builder field changed");
@@ -218,9 +245,6 @@ final class MessengerChatMenu {
     }
 
     private Method bottomRenderer(Class<?> sheet) throws ReflectiveOperationException {
-        if (build == MessengerBuild.MESSENGER_589) {
-            return sheet.getDeclaredMethod("A25", Class.forName("X.1Rc", false, loader));
-        }
         if (build == MessengerBuild.MESSENGER_588_1) {
             return sheet.getSuperclass().getDeclaredMethod("A23", Class.forName("X.1PS", false, loader));
         }
@@ -256,12 +280,13 @@ final class MessengerChatMenu {
             }
             if (template == null) return;
             Object item = shape.clone(template, titleFor(thread));
-            kept.add(item);
+            if (build.usesGroupedRows()) kept.add(0, item);
+            else kept.add(item);
             shape.items.set(value, shape.copyOf.invoke(null, kept));
             Object callback = shape.callback.get(value);
             if (callback != null) {
                 sheetThreads.put(callback, thread);
-                sheetFragments.put(callback, fragment);
+                sheetFragments.put(callback, new WeakReference<>(fragment));
                 hookCallback(callback.getClass(), shape.itemType);
             }
             shown.incrementAndGet();
@@ -291,11 +316,14 @@ final class MessengerChatMenu {
                         if (bottom.idOf(item) != RECEIPT_ITEM_ID) return;
                         param.setResult(null);
                         toggle(thread);
-                        Object fragment = sheetFragments.get(param.thisObject);
-                        if (build.is588() && fragment != null)
-                            fragment.getClass().getMethod("A1N").invoke(fragment);
-                        else
+                        WeakReference<Object> reference = sheetFragments.get(param.thisObject);
+                        Object fragment = reference == null ? null : reference.get();
+                        if (build.is588() && fragment != null) {
+                            String dismiss = build.usesGroupedRows() ? "A01" : "A1N";
+                            fragment.getClass().getMethod(dismiss).invoke(fragment);
+                        } else {
                             refreshSheet(fragment, thread);
+                        }
                     } catch (ReflectiveOperationException | RuntimeException failure) {
                         errors.incrementAndGet();
                     }
@@ -497,6 +525,17 @@ final class MessengerChatMenu {
         if (!(current instanceof List<?>) || ((List<?>) current).isEmpty())
             throw new NoSuchFieldException("bottom menu items not available");
         Class<?> itemType = ((List<?>) current).get(0).getClass();
+        if (build.usesGroupedRows()) {
+            Class<?> itemInterface = Class.forName(MessengerHostBindings.type588(build, "X.HVf"), false, loader);
+            if (!itemInterface.isAssignableFrom(itemType))
+                throw new NoSuchMethodException("bottom menu item interface not found");
+            Field callback = type.getDeclaredField("A03");
+            callback.setAccessible(true);
+            Method copyOf = items.getType().getMethod("copyOf", Iterable.class);
+            bottom = new BottomShape(type, items, summary, callback, itemInterface,
+                    null, null, null, null, copyOf, itemInterface);
+            return bottom;
+        }
         Field id = null;
         Field title = null;
         Field[] itemFields = itemType.getDeclaredFields();
@@ -627,6 +666,8 @@ final class MessengerChatMenu {
                             if ("getId".equals(method.getName())) return RECEIPT_ITEM_ID;
                             if ("getTitle".equals(method.getName()) || "BVg".equals(method.getName())
                                     || "BVl".equals(method.getName())) return title;
+                            if ("BdL".equals(method.getName())) return "";
+                            if ("X.Sy3".equals(proxyInterface.getName()) && "Bgt".equals(method.getName())) return "";
                             if ("equals".equals(method.getName())) return proxy == args[0];
                             if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
                             return method.invoke(template, args);

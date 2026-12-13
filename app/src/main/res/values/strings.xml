@@ -62,7 +62,9 @@
     <string name="messenger_story_seen">Hide story views</string>
     <string name="messenger_story_seen_description">Prevent Messenger from marking stories seen. Stories may stay unread.</string>
     <string name="messenger_hide_ai">Hide Meta AI button</string>
-    <string name="messenger_hide_ai_description">Hide the floating Meta AI button. Restart Messenger after changing.</string>
+    <string name="messenger_hide_ai_description">Hide the Meta AI button in the inbox. Restart Messenger after changing.</string>
+    <string name="messenger_hide_instant">Hide Instant button</string>
+    <string name="messenger_hide_instant_description">Hide the Instant button in the inbox. Restart Messenger after changing.</string>
     <string name="section_inbox">Inbox</string>
     <string name="messenger_presence">Hide active status</string>
     <string name="messenger_presence_description">Stop Messenger from reporting that you are active. Friends may no longer show as active, as with Active Status off.</string>

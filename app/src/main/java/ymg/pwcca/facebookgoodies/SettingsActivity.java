@@ -247,6 +247,13 @@ public final class SettingsActivity extends Activity {
             LinearLayout inbox = addGroup(page, R.string.section_inbox);
             addSetting(page, inbox, "messenger_inbox_ads", R.string.messenger_inbox_ads,
                     R.string.messenger_inbox_ads_description, true);
+            PackageInfo messenger = hostPackage(MESSENGER);
+            if (messenger != null && MessengerBuild.identify(messenger.versionName,
+                    messenger.getLongVersionCode()).usesGroupedRows()) {
+                addDivider(inbox);
+                addSetting(page, inbox, "messenger_hide_instant", R.string.messenger_hide_instant,
+                        R.string.messenger_hide_instant_description, false);
+            }
             LinearLayout stories = addGroup(page, R.string.section_stories);
             addSetting(page, stories, "messenger_story_seen", R.string.messenger_story_seen, R.string.messenger_story_seen_description, true);
         }

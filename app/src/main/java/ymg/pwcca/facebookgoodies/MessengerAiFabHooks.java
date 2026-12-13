@@ -1,13 +1,17 @@
 package ymg.pwcca.facebookgoodies;
 
+import android.content.Context;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 
 final class MessengerAiFabHooks {
     private MessengerAiFabHooks() { }
 
-    static void install(ClassLoader loader, MessengerBuild build) throws ReflectiveOperationException {
+    static int install(ClassLoader loader, MessengerBuild build) throws ReflectiveOperationException {
         String componentName;
         String contextName;
         String resultName;
@@ -29,9 +33,44 @@ final class MessengerAiFabHooks {
         Method render = component.getDeclaredMethod("render", context);
         if (render.getReturnType() != Class.forName(resultName, false, loader))
             throw new NoSuchMethodException("Messenger AI FAB render contract changed");
+        if (build == MessengerBuild.MESSENGER_590) installInboxTab(loader);
         XposedBridge.hookMethod(render, new XC_MethodHook() {
             @Override protected void beforeHookedMethod(MethodHookParam param) {
                 param.setResult(null);
+            }
+        });
+        return build == MessengerBuild.MESSENGER_590 ? 2 : 1;
+    }
+
+    private static void installInboxTab(ClassLoader loader) throws ReflectiveOperationException {
+        Class<?> tabs = Class.forName("X.1tf", false, loader);
+        Class<?> provider = Class.forName("X.1tK", false, loader);
+        Class<?> session = Class.forName("com.facebook.auth.usersession.FbUserSession", false, loader);
+        Class<?> tabType = Class.forName("X.1rr", false, loader);
+        Object ai = null;
+        Object[] types = tabType.getEnumConstants();
+        if (types != null) {
+            for (Object type : types) if ("AI".equals(((Enum<?>) type).name())) ai = type;
+        }
+        if (ai == null) throw new NoSuchFieldException("Messenger AI tab type changed");
+        Object aiTab = ai;
+        Constructor<?> copy = tabs.getDeclaredConstructor(List.class, List.class);
+        Field primary = tabs.getDeclaredField("A00");
+        Field secondary = tabs.getDeclaredField("A01");
+        Method configuration = provider.getDeclaredMethod("A02", Context.class, session);
+        if (configuration.getReturnType() != tabs || primary.getType() != List.class
+                || secondary.getType() != List.class)
+            throw new NoSuchMethodException("Messenger inbox tab configuration changed");
+        XposedBridge.hookMethod(configuration, new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) throws ReflectiveOperationException {
+                Object result = param.getResult();
+                if (param.hasThrowable() || result == null) return;
+                List<?> visible = (List<?>) primary.get(result);
+                List<?> other = (List<?>) secondary.get(result);
+                List<?> filteredVisible = FilterPolicy.partition(visible, value -> value == aiTab);
+                List<?> filteredOther = FilterPolicy.partition(other, value -> value == aiTab);
+                if (filteredVisible != visible || filteredOther != other)
+                    param.setResult(copy.newInstance(filteredVisible, filteredOther));
             }
         });
     }

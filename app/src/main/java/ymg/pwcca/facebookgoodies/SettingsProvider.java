@@ -57,6 +57,7 @@ public final class SettingsProvider extends ContentProvider {
         out.putBoolean("capture", prefs.getBoolean("capture", true));
         out.putBoolean("downloads", prefs.getBoolean("downloads", true));
         out.putBoolean("video_range", prefs.getBoolean("video_range", false));
+        out.putBoolean("messenger_hide_instant", prefs.getBoolean("messenger_hide_instant", false));
         for (String key : new String[]{"messenger_seen", "messenger_local_read",
                 "messenger_markers", "messenger_typing", "messenger_story_seen", "messenger_hide_ai",
                 "messenger_presence", "messenger_inbox_ads", "messenger_ai_summary"})

@@ -47,6 +47,10 @@ final class MessengerReadControls {
     private static final int OPEN_EMOJI_589 = 0x7f144d51;
     private static final int OPEN_EMOJI_SHEET_589 = 0x7f144b02;
     private static final int OPEN_GALLERY_589 = 0x7f141bbc;
+    private static final int CLOSE_EMOJI_590 = 0x7f144eed;
+    private static final int OPEN_EMOJI_590 = 0x7f144eee;
+    private static final int OPEN_EMOJI_SHEET_590 = 0x7f144c9f;
+    private static final int OPEN_GALLERY_590 = 0x7f141bde;
     private final Context app;
     private final ClassLoader loader;
     private final BooleanSupplier enabled;
@@ -76,12 +80,13 @@ final class MessengerReadControls {
     private WeakReference<EditText> currentComposer = new WeakReference<>(null);
     private WeakReference<View> currentEmoji = new WeakReference<>(null);
     private WeakReference<View> badgeHost = new WeakReference<>(null);
-    private WeakReference<View> badgeOverlay = new WeakReference<>(null);
     private Drawable pendingBadge;
     private boolean originalEmojiLongClickable;
     private WeakReference<Activity> currentActivity = new WeakReference<>(null);
     private ViewTreeObserver.OnGlobalLayoutListener layoutListener;
     private volatile boolean chatVisible;
+    private boolean galleryVisible;
+    private final Rect galleryBounds = new Rect();
     private volatile boolean ambiguousChat;
     private volatile String activeSdkId;
     private volatile String recentSdkId;
@@ -89,11 +94,13 @@ final class MessengerReadControls {
     private Method sendMethod;
     private Class<?> function0;
     private Field summaryThread;
+    private Field receiptSummaryThread;
     private Field summaryReadTime;
     private Field summaryLastMessage;
     private Method threadConverter;
     private volatile Object converterInstance;
     private Runnable borderRefresh = () -> { };
+    private Runnable galleryBoundsChanged = () -> { };
     private Function<View, String> visibleThread = ignored -> null;
 
     MessengerReadControls(Context app, ClassLoader loader, BooleanSupplier enabled,
@@ -123,9 +130,9 @@ final class MessengerReadControls {
     int errorCount() { return errors.get(); }
 
     String threadKeyOf(Object summary) {
-        if (summaryThread == null) return null;
+        if (receiptSummaryThread == null) return null;
         try {
-            Object key = summaryThread.get(summary);
+            Object key = receiptSummaryThread.get(summary);
             return key == null ? null : key.toString();
         } catch (IllegalAccessException | RuntimeException failure) {
             logFailure("thread key", failure);
@@ -145,7 +152,14 @@ final class MessengerReadControls {
     }
 
     void setBorderRefresh(Runnable refresh) { borderRefresh = refresh; }
+    void setGalleryBoundsChanged(Runnable listener) { galleryBoundsChanged = listener; }
     void setVisibleThreadResolver(Function<View, String> resolver) { visibleThread = resolver; }
+
+    boolean copyGalleryBounds(Rect bounds) {
+        if (galleryBounds.isEmpty()) return false;
+        bounds.set(galleryBounds);
+        return true;
+    }
 
     boolean shouldOutlineReceived(String thread, long messageTime, boolean incoming) {
         try {
@@ -201,9 +215,12 @@ final class MessengerReadControls {
 
         Class<?> summary = Class.forName("com.facebook.messaging.model.threads.ThreadSummary", false, loader);
         summaryThread = summary.getDeclaredField("A0e");
+        receiptSummaryThread = build.usesGroupedRows()
+                ? summary.getDeclaredField("A0f") : summaryThread;
         summaryReadTime = summary.getDeclaredField("A0C");
         summaryLastMessage = summary.getDeclaredField("A0A");
         summaryThread.setAccessible(true);
+        receiptSummaryThread.setAccessible(true);
         summaryReadTime.setAccessible(true);
         summaryLastMessage.setAccessible(true);
         XposedBridge.hookAllConstructors(summary, new XC_MethodHook() {
@@ -327,7 +344,8 @@ final class MessengerReadControls {
         XposedBridge.hookAllMethods(View.class, "performLongClick", new XC_MethodHook() {
             @Override protected void beforeHookedMethod(MethodHookParam param) {
                 if (param.thisObject != currentEmoji.get() || pendingBadge == null || !enabled.getAsBoolean()
-                        || !chatVisible || ambiguousChat || activeSdkId == null || !pending.containsKey(activeSdkId)) return;
+                        || !chatVisible || galleryVisible || ambiguousChat
+                        || activeSdkId == null || !pending.containsKey(activeSdkId)) return;
                 sendForCurrentThread();
                 param.setResult(true);
             }
@@ -428,7 +446,10 @@ final class MessengerReadControls {
         if (old == activity && layoutListener != null && root.getViewTreeObserver().isAlive())
             root.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
         currentActivity = new WeakReference<>(activity);
-        layoutListener = this::requestChatScan;
+        layoutListener = () -> {
+            updateGalleryVisibility(root);
+            requestChatScan();
+        };
         root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         Runnable initialScan = () -> {
             if (currentActivity.get() == activity) scanChat(root);
@@ -461,6 +482,7 @@ final class MessengerReadControls {
         layoutListener = null;
         scanPending.set(false);
         chatVisible = false;
+        updateGalleryVisibility(null);
         ambiguousChat = false;
         activeSdkId = null;
         if (currentActivity.get() == activity) currentActivity = new WeakReference<>(null);
@@ -469,6 +491,7 @@ final class MessengerReadControls {
     }
 
     private void scanChat(FrameLayout root) {
+        updateGalleryVisibility(root);
         EditText editor = findComposer(root);
         boolean composer = editor != null;
         if (!composer && !pending.isEmpty() && missingComposerScans.incrementAndGet() <= 3)
@@ -499,6 +522,36 @@ final class MessengerReadControls {
         updateButtonVisibility();
     }
 
+    private void updateGalleryVisibility(View root) {
+        if (!build.usesGroupedRows()) return;
+        ViewGroup gallery = findVisibleGallery(root);
+        boolean visible = gallery != null;
+        if (galleryVisible != visible) {
+            galleryVisible = visible;
+            if (visible) removeBadge();
+            else updateButtonVisibility();
+        }
+        Rect bounds = new Rect();
+        if (gallery != null && gallery.getChildCount() > 0
+                && !gallery.getChildAt(0).getGlobalVisibleRect(bounds)) bounds.setEmpty();
+        if (!galleryBounds.equals(bounds)) {
+            galleryBounds.set(bounds);
+            galleryBoundsChanged.run();
+        }
+    }
+
+    private ViewGroup findVisibleGallery(View view) {
+        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return null;
+        ViewGroup group = (ViewGroup) view;
+        if (MessengerHostBindings.groupedType(build, "X.56X").equals(group.getClass().getName()))
+            return group.isShown() && group.getGlobalVisibleRect(new Rect()) ? group : null;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            ViewGroup gallery = findVisibleGallery(group.getChildAt(i));
+            if (gallery != null) return gallery;
+        }
+        return null;
+    }
+
     private EditText findComposer(View view) {
         if (!view.isShown()) return null;
         Rect bounds = new Rect();
@@ -519,7 +572,7 @@ final class MessengerReadControls {
         View emoji = currentEmoji.get();
         if (emoji != null) emoji.post(() -> {
             if (currentEmoji.get() != emoji) return;
-            setNoticeVisible(emoji, enabled.getAsBoolean() && chatVisible && !ambiguousChat
+            setNoticeVisible(emoji, enabled.getAsBoolean() && chatVisible && !galleryVisible && !ambiguousChat
                     && activeSdkId != null && pending.containsKey(activeSdkId));
         });
     }
@@ -536,7 +589,7 @@ final class MessengerReadControls {
 
     private View findEmoji(EditText editor) {
         if (editor == null || !(editor.getParent() instanceof ViewGroup)) return null;
-        if (build == MessengerBuild.MESSENGER_589) return findReceiptButton589(editor);
+        if (build.usesGroupedRows()) return findReceiptButton589(editor);
         ViewGroup host = (ViewGroup) editor.getParent();
         if (!"com.facebook.litho.ComponentHost".equals(host.getClass().getName())) return null;
         if (build.is588()) return findEmoji588(host);
@@ -582,11 +635,13 @@ final class MessengerReadControls {
         if (!editor.getGlobalVisibleRect(editorBounds)) return null;
         Resources resources = editor.getResources();
         try {
+            boolean release590 = build == MessengerBuild.MESSENGER_590;
             String[] labels = {
-                    resources.getString(OPEN_EMOJI_589), resources.getString(CLOSE_EMOJI_589),
-                    resources.getString(OPEN_EMOJI_SHEET_589)
+                    resources.getString(release590 ? OPEN_EMOJI_590 : OPEN_EMOJI_589),
+                    resources.getString(release590 ? CLOSE_EMOJI_590 : CLOSE_EMOJI_589),
+                    resources.getString(release590 ? OPEN_EMOJI_SHEET_590 : OPEN_EMOJI_SHEET_589)
             };
-            String[] gallery = {resources.getString(OPEN_GALLERY_589)};
+            String[] gallery = {resources.getString(release590 ? OPEN_GALLERY_590 : OPEN_GALLERY_589)};
             ViewParent parent = editor.getParent();
             View galleryButton = null;
             for (int depth = 0; depth < 4 && parent instanceof ViewGroup; depth++) {
@@ -623,20 +678,18 @@ final class MessengerReadControls {
     }
 
     private void setNoticeVisible(View emoji, boolean visible) {
-        View overlay = build == MessengerBuild.MESSENGER_589 && emoji != null ? emoji.getRootView() : emoji;
-        if (!visible || badgeHost.get() != emoji || badgeOverlay.get() != overlay) removeBadge();
+        if (!visible || badgeHost.get() != emoji) removeBadge();
         if (!visible) return;
         if (pendingBadge == null) {
             originalEmojiLongClickable = emoji.isLongClickable();
             GradientDrawable badge = new GradientDrawable();
             badge.setShape(GradientDrawable.OVAL);
             EditText editor = currentComposer.get();
-            badge.setColor(editor == null || build == MessengerBuild.MESSENGER_589
+            badge.setColor(editor == null || build.usesGroupedRows()
                     ? 0xff276cff : editor.getHighlightColor() | 0xff000000);
             badge.setStroke(dp(emoji.getContext(), 1), Color.WHITE);
             pendingBadge = badge;
             badgeHost = new WeakReference<>(emoji);
-            badgeOverlay = new WeakReference<>(overlay);
             if (badgeMounts.incrementAndGet() <= 3)
                 XposedBridge.log("FacebookGoodies: Messenger seen badge mounted");
         }
@@ -646,30 +699,22 @@ final class MessengerReadControls {
         int inset = dp(emoji.getContext(), 1);
         int right = emoji.getWidth() - inset;
         int top = inset;
-        if (overlay != emoji) {
-            int[] buttonPosition = new int[2];
-            int[] overlayPosition = new int[2];
-            emoji.getLocationInWindow(buttonPosition);
-            overlay.getLocationInWindow(overlayPosition);
-            right += buttonPosition[0] - overlayPosition[0];
-            top += buttonPosition[1] - overlayPosition[1];
-        }
         pendingBadge.setBounds(right - size, top, right, top + size);
-        overlay.getOverlay().remove(pendingBadge);
-        overlay.getOverlay().add(pendingBadge);
+        emoji.getOverlay().remove(pendingBadge);
+        emoji.getOverlay().add(pendingBadge);
         emoji.setLongClickable(true);
-        overlay.invalidate();
+        emoji.invalidate();
     }
 
     private void removeBadge() {
         if (pendingBadge == null) return;
-        View overlay = badgeOverlay.get();
-        if (overlay != null) overlay.getOverlay().remove(pendingBadge);
         View button = badgeHost.get();
-        if (button != null) button.setLongClickable(originalEmojiLongClickable);
+        if (button != null) {
+            button.getOverlay().remove(pendingBadge);
+            button.setLongClickable(originalEmojiLongClickable);
+        }
         pendingBadge = null;
         badgeHost = new WeakReference<>(null);
-        badgeOverlay = new WeakReference<>(null);
     }
 
     private void sendForCurrentThread() {

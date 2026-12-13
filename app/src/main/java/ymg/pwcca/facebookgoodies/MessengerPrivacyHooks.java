@@ -20,6 +20,7 @@ final class MessengerPrivacyHooks {
     private volatile boolean presence;
     private volatile boolean inboxAds;
     private volatile boolean aiSummary;
+    private volatile boolean hideInstant;
     private final AtomicInteger installedHooks = new AtomicInteger();
     private final AtomicInteger readsBlocked = new AtomicInteger();
     private final AtomicInteger typingBlocked = new AtomicInteger();
@@ -28,7 +29,7 @@ final class MessengerPrivacyHooks {
     private final AtomicInteger inboxAdsRemoved = new AtomicInteger();
     private final AtomicInteger summaryHidden = new AtomicInteger();
     private final AtomicInteger errors = new AtomicInteger();
-    private boolean aiFabInstalled;
+    private int aiHooks;
     private int presenceHooks;
     private int inboxAdHook;
     private int summaryHooks;
@@ -37,9 +38,9 @@ final class MessengerPrivacyHooks {
     private MessengerMessageBorders messageBorders;
     private MessengerChatMenu chatMenu;
 
-    static void install(Context app, ClassLoader loader, boolean aiFabInstalled, MessengerBuild build) {
+    static void install(Context app, ClassLoader loader, int aiHooks, MessengerBuild build) {
         MessengerPrivacyHooks hooks = new MessengerPrivacyHooks();
-        hooks.aiFabInstalled = aiFabInstalled;
+        hooks.aiHooks = aiHooks;
         hooks.refresh(app);
         XposedBridge.log("FacebookGoodies: Messenger privacy enabled seen=" + hooks.seen
                 + " localRead=" + hooks.localRead + " markers=" + hooks.markers
@@ -60,6 +61,7 @@ final class MessengerPrivacyHooks {
         hooks.installPresence(loader);
         hooks.installInboxAds(loader, build);
         hooks.installAiSummary(loader, build);
+        if (build.usesGroupedRows()) hooks.installInstantButton(loader, build);
         hooks.report(app);
         Executors.newSingleThreadScheduledExecutor(r -> {
             Thread thread = new Thread(r, "FacebookGoodies-Messenger-settings");
@@ -74,11 +76,11 @@ final class MessengerPrivacyHooks {
     private void report(Context app) {
         Bundle status = new Bundle();
         status.putBoolean("supported", true);
-        status.putInt("hooks", installedHooks.get() + (aiFabInstalled ? 1 : 0)
+        status.putInt("hooks", installedHooks.get() + aiHooks
                 + (readControls == null ? 0 : readControls.installedGroups())
                 + (messageBorders == null ? 0 : messageBorders.installedHooks())
                 + presenceHooks + inboxAdHook + summaryHooks + chatMenuHooks);
-        status.putInt("aiFab", aiFabInstalled ? 1 : 0);
+        status.putInt("aiFab", aiHooks > 0 ? 1 : 0);
         status.putInt("reads", readsBlocked.get() + (readControls == null ? 0 : readControls.blockedCount()));
         status.putInt("typing", typingBlocked.get());
         status.putInt("stories", storiesBlocked.get());
@@ -105,8 +107,10 @@ final class MessengerPrivacyHooks {
             presence = config != null && config.getBoolean("messenger_presence");
             inboxAds = config != null && config.getBoolean("messenger_inbox_ads");
             aiSummary = config != null && config.getBoolean("messenger_ai_summary");
+            hideInstant = config != null && config.getBoolean("messenger_hide_instant");
         } catch (RuntimeException failure) {
             seen = localRead = markers = typing = storySeen = presence = inboxAds = aiSummary = false;
+            hideInstant = false;
         }
         if (readControls != null) readControls.updateButtonVisibility();
         if (messageBorders != null) messageBorders.refresh();
@@ -215,7 +219,8 @@ final class MessengerPrivacyHooks {
             if (messenger585 || messenger586 || messenger588) {
                 Class<?> callback = Class.forName(messenger588 ? MessengerHostBindings.type588(build, "X.SSw")
                         : MessengerHostBindings.typeName(build, "X.K4W"), false, loader);
-                int firstStoryReadAction = build == MessengerBuild.MESSENGER_589 ? 6
+                int firstStoryReadAction = build == MessengerBuild.MESSENGER_590 ? 2
+                        : build.usesGroupedRows() ? 6
                         : build == MessengerBuild.MESSENGER_588_1 ? 5
                         : messenger588 ? 2 : messenger586 ? 1 : 14;
                 Field kind = callback.getDeclaredField("$t");
@@ -278,6 +283,28 @@ final class MessengerPrivacyHooks {
             errors.incrementAndGet();
             XposedBridge.log("FacebookGoodies: Messenger AI summary hook unavailable: "
                     + failure.getClass().getSimpleName());
+        }
+    }
+
+    private void installInstantButton(ClassLoader loader, MessengerBuild build) {
+        for (String name : new String[]{"X.L0x", "X.L3a"}) {
+            try {
+                Class<?> component = Class.forName(MessengerHostBindings.groupedType(build, name), false, loader);
+                Class<?> context = Class.forName(MessengerHostBindings.type588(build, "X.28I"), false, loader);
+                Method render = component.getDeclaredMethod("render", context);
+                if (render.getReturnType() != Class.forName(MessengerHostBindings.type588(build, "X.1Fd"), false, loader))
+                    throw new NoSuchMethodException("Messenger Instant render contract changed");
+                XposedBridge.hookMethod(render, new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        if (hideInstant) param.setResult(null);
+                    }
+                });
+                installedHooks.incrementAndGet();
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+                errors.incrementAndGet();
+                XposedBridge.log("FacebookGoodies: Messenger Instant button hook unavailable: "
+                        + name + " " + failure.getClass().getSimpleName());
+            }
         }
     }
 

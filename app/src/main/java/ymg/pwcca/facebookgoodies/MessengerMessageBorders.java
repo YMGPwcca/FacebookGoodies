@@ -7,6 +7,7 @@ import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
@@ -86,6 +87,7 @@ final class MessengerMessageBorders {
         this.markersEnabled = markersEnabled;
         this.build = build;
         reads.setBorderRefresh(this::refresh);
+        reads.setGalleryBoundsChanged(this::invalidateMarkers);
         reads.setVisibleThreadResolver(this::visibleThreadFor);
     }
 
@@ -98,7 +100,7 @@ final class MessengerMessageBorders {
                 try { installTombstoneRows588(); }
                 catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { logFailure("tombstone rows", failure); }
             }
-            if (build == MessengerBuild.MESSENGER_589) {
+            if (build.usesGroupedRows()) {
                 try { installGroupedRows589(); }
                 catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { logFailure("589 grouped rows", failure); }
             }
@@ -154,7 +156,7 @@ final class MessengerMessageBorders {
     }
 
     private void installEncryptedRows585() throws ReflectiveOperationException {
-        if (build == MessengerBuild.MESSENGER_589) {
+        if (build.usesGroupedRows()) {
             installEncryptedRows589();
             return;
         }
@@ -306,8 +308,8 @@ final class MessengerMessageBorders {
     }
 
     private void installGroupedRows589() throws ReflectiveOperationException {
-        Class<?> section = Class.forName("X.5o6", false, loader);
-        Class<?> group = Class.forName("X.5Vn", false, loader);
+        Class<?> section = Class.forName(MessengerHostBindings.groupedType(build, "X.5o6"), false, loader);
+        Class<?> group = Class.forName(MessengerHostBindings.groupedType(build, "X.5Vn"), false, loader);
         Class<?> event = hostType("X.515");
         Class<?> model = hostType("X.50R");
         Class<?> rendered = hostType("X.2Qp");
@@ -324,10 +326,10 @@ final class MessengerMessageBorders {
         Method getId = hostMethod(message, "getId");
         Method getTime = hostMethod(message, "Cha");
         Method outgoing = hostMethod(message, "D9Z");
-        Method rootComponent = componentTree.getDeclaredMethod("A0O");
-        Method renderRow = section.getDeclaredMethod("A0I", event, Object.class);
-        Method layout = lithoView.getDeclaredMethod("A0p", int.class, int.class, int.class, int.class);
-        Method setTree = lithoView.getDeclaredMethod("A14", componentTree, boolean.class);
+        Method rootComponent = hostMethod(componentTree, "A0O");
+        Method renderRow = hostMethod(section, "A0I", event, Object.class);
+        Method layout = hostMethod(lithoView, "A0p", int.class, int.class, int.class, int.class);
+        Method setTree = hostMethod(lithoView, "A14", componentTree, boolean.class);
         Method draw = hostType("com.facebook.litho.ComponentHost").getDeclaredMethod("dispatchDraw", Canvas.class);
 
         XposedBridge.hookMethod(renderRow, new XC_MethodHook() {
@@ -386,10 +388,35 @@ final class MessengerMessageBorders {
                 if (binding == null || binding.style == 0 || binding.marker == null) return;
                 View row = (View) param.thisObject;
                 positionMarker(binding, row);
-                binding.marker.draw((Canvas) param.args[0]);
+                drawGroupedMarker((Canvas) param.args[0], row, binding.marker);
             }
         });
         installedHooks += 4;
+    }
+
+    private void drawGroupedMarker(Canvas canvas, View row, StatusMarker marker) {
+        Rect gallery = new Rect();
+        if (!reads.copyGalleryBounds(gallery)) {
+            marker.draw(canvas);
+            return;
+        }
+        Rect visibleRow = new Rect();
+        Point rowOrigin = new Point();
+        if (!row.getGlobalVisibleRect(visibleRow, rowOrigin)) return;
+        gallery.offset(-rowOrigin.x, -rowOrigin.y);
+        visibleRow.offset(-rowOrigin.x, -rowOrigin.y);
+        int saved = canvas.save();
+        canvas.clipRect(visibleRow);
+        canvas.clipOutRect(gallery);
+        marker.draw(canvas);
+        canvas.restoreToCount(saved);
+    }
+
+    private void invalidateMarkers() {
+        for (Bound binding : bound.values()) {
+            View row = binding.row.get();
+            if (row != null && binding.style != 0) row.invalidate();
+        }
     }
 
     private void installRowModel585() throws ReflectiveOperationException {
@@ -618,8 +645,8 @@ final class MessengerMessageBorders {
                         unmatchedMountLogs, mappedMountLogs);
             }
         };
-        if (build == MessengerBuild.MESSENGER_589) {
-            Method unmount = componentHost.getDeclaredMethod("A08", componentHost, mountItem, int.class);
+        if (build.usesGroupedRows()) {
+            Method unmount = hostMethod(componentHost, "A08", componentHost, mountItem, int.class);
             XposedBridge.hookMethod(unmount, new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam param) throws IllegalAccessException {
                     Object content = itemContent.get(param.args[1]);
@@ -689,7 +716,7 @@ final class MessengerMessageBorders {
             synchronized (rowIdByComponent) {
                 mapped = rowIdByComponent.containsKey(component);
                 id = rowIdByComponent.get(component);
-                if (!mapped && build == MessengerBuild.MESSENGER_589) {
+                if (!mapped && build.usesGroupedRows()) {
                     id = mountedMessageAncestor(nodeParent.get(node), nodeRenderUnit,
                             renderComponent, lithoRenderUnit, nodeParent);
                     mapped = id != null;
@@ -717,7 +744,7 @@ final class MessengerMessageBorders {
             Object content = itemContent.get(item);
             if (!(content instanceof View)) return;
             View view = (View) content;
-            if (build == MessengerBuild.MESSENGER_589 && id != null && !id.isEmpty()) {
+            if (build.usesGroupedRows() && id != null && !id.isEmpty()) {
                 for (Map.Entry<View, Bound> entry : new ArrayList<>(bound.entrySet())) {
                     View existing = entry.getKey();
                     if (existing == null || existing == view || !id.equals(entry.getValue().id)) continue;
@@ -903,7 +930,7 @@ final class MessengerMessageBorders {
         unbind(view);
         Bound binding = new Bound(id, view);
         bound.put(view, binding);
-        if (build == MessengerBuild.MESSENGER_589) {
+        if (build.usesGroupedRows()) {
             binding.marker = new StatusMarker();
             update(binding);
         } else {
@@ -934,7 +961,7 @@ final class MessengerMessageBorders {
         View row = binding.row.get();
         if (row == null || binding.marker == null) return;
         float density = row.getResources().getDisplayMetrics().density;
-        boolean groupedRow = build == MessengerBuild.MESSENGER_589;
+        boolean groupedRow = build.usesGroupedRows();
         View anchor = groupedRow ? incomingBubble589(row, Math.round(48 * density), Math.round(24 * density)) : row;
         if (anchor == null) {
             binding.marker.setBounds(0, 0, 0, 0);
@@ -1001,7 +1028,7 @@ final class MessengerMessageBorders {
         ViewGroup host = binding.host.get();
         if (host != null && binding.marker != null) host.getOverlay().remove(binding.marker);
         if (binding.layoutListener != null) view.removeOnLayoutChangeListener(binding.layoutListener);
-        if (build == MessengerBuild.MESSENGER_589 && binding.style != 0) view.invalidate();
+        if (build.usesGroupedRows() && binding.style != 0) view.invalidate();
     }
 
     void refresh() {
@@ -1030,7 +1057,7 @@ final class MessengerMessageBorders {
                     + " style=" + style);
         int previousStyle = binding.style;
         binding.style = style;
-        if (build == MessengerBuild.MESSENGER_589) {
+        if (build.usesGroupedRows()) {
             if (previousStyle != style && binding.marker != null) {
                 binding.marker.style(style);
                 View view = binding.row.get();
