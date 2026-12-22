@@ -6,8 +6,8 @@ android {
         applicationId 'ymg.pwcca.facebookgoodies'
         minSdk 28
         targetSdk 36
-        versionCode 37
-        versionName '1.5.5'
+        versionCode 38
+        versionName '1.5.6'
         testInstrumentationRunner 'ymg.pwcca.facebookgoodies.DownloadInstrumentation'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
