@@ -875,7 +875,7 @@ final class MessengerReadControls {
 
     private void logFailure(String point, Throwable failure) {
         errors.incrementAndGet();
-        XposedBridge.log("FacebookGoodies: Messenger " + point + " failed: " + failure.getClass().getSimpleName());
+        XposedBridge.log("FacebookGoodies: Messenger " + point + " failed: " + failure.getClass().getSimpleName() + ": " + failure.getMessage());
     }
 
     private static <T> Map<String, T> boundedMap() { return boundedMap(64); }

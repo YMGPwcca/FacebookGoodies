@@ -17,12 +17,14 @@ final class FacebookHostBindings {
     boolean hasTopStoriesRenderer() { return build != FacebookBuild.FACEBOOK_587; }
     boolean is589() { return build == FacebookBuild.FACEBOOK_589; }
     boolean is590() { return build == FacebookBuild.FACEBOOK_590; }
+    boolean is592() { return build == FacebookBuild.FACEBOOK_592; }
 
     Class<?> type(String name) throws ClassNotFoundException {
         return Class.forName(typeName(name), false, loader);
     }
 
     String typeName(String name) {
+        if (is592()) return Facebook592Bindings.typeName(name);
         if (is590()) return Facebook590Bindings.typeName(name);
         if (build == FacebookBuild.FACEBOOK_589) return Facebook589Bindings.typeName(name);
         if (build != FacebookBuild.FACEBOOK_588) return name;
@@ -109,6 +111,7 @@ final class FacebookHostBindings {
     }
 
     String methodName(Class<?> owner, String name) {
+        if (is592()) return Facebook592Bindings.methodName(owner, name);
         if (is590()) return Facebook590Bindings.methodName(owner, name);
         if (build == FacebookBuild.FACEBOOK_589) return Facebook589Bindings.methodName(owner, name);
         if (build != FacebookBuild.FACEBOOK_588) return name;
@@ -148,7 +151,9 @@ final class FacebookHostBindings {
     }
 
     Field field(Class<?> owner, String name) throws NoSuchFieldException {
-        if (is590()) {
+        if (is592()) {
+            name = Facebook592Bindings.fieldName(owner, name);
+        } else if (is590()) {
             name = Facebook590Bindings.fieldName(owner, name);
         } else if (build == FacebookBuild.FACEBOOK_589) {
             name = Facebook589Bindings.fieldName(owner, name);

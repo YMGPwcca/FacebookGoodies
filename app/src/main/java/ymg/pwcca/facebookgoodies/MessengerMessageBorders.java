@@ -330,6 +330,7 @@ final class MessengerMessageBorders {
         Method renderRow = hostMethod(section, "A0I", event, Object.class);
         Method layout = hostMethod(lithoView, "A0p", int.class, int.class, int.class, int.class);
         Method setTree = hostMethod(lithoView, "A14", componentTree, boolean.class);
+        rootComponent.setAccessible(true);
         Method draw = hostType("com.facebook.litho.ComponentHost").getDeclaredMethod("dispatchDraw", Canvas.class);
 
         XposedBridge.hookMethod(renderRow, new XC_MethodHook() {
@@ -1095,7 +1096,7 @@ final class MessengerMessageBorders {
     private void logFailure(String point, Throwable failure) {
         if (errors.incrementAndGet() <= 3)
             XposedBridge.log("FacebookGoodies: Messenger status " + point + " failed: "
-                    + failure.getClass().getSimpleName());
+                    + failure.getClass().getSimpleName() + ": " + failure.getMessage());
     }
 
     private static final class Row {

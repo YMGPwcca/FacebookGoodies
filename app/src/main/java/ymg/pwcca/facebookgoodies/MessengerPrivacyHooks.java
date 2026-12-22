@@ -151,7 +151,7 @@ final class MessengerPrivacyHooks {
             XposedBridge.log("FacebookGoodies: Messenger seen hooks installed");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             errors.incrementAndGet();
-            XposedBridge.log("FacebookGoodies: Messenger seen hook unavailable: " + failure.getClass().getSimpleName());
+            XposedBridge.log("FacebookGoodies: Messenger seen hook unavailable: " + failure.getClass().getSimpleName() + ": " + failure.getMessage());
         }
     }
 
@@ -198,7 +198,7 @@ final class MessengerPrivacyHooks {
             XposedBridge.log("FacebookGoodies: Messenger typing hooks installed");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             errors.incrementAndGet();
-            XposedBridge.log("FacebookGoodies: Messenger typing hook unavailable: " + failure.getClass().getSimpleName());
+            XposedBridge.log("FacebookGoodies: Messenger typing hook unavailable: " + failure.getClass().getSimpleName() + ": " + failure.getMessage());
         }
     }
 
@@ -249,7 +249,7 @@ final class MessengerPrivacyHooks {
             XposedBridge.log("FacebookGoodies: Messenger story seen hooks installed");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             errors.incrementAndGet();
-            XposedBridge.log("FacebookGoodies: Messenger story seen hook unavailable: " + failure.getClass().getSimpleName());
+            XposedBridge.log("FacebookGoodies: Messenger story seen hook unavailable: " + failure.getClass().getSimpleName() + ": " + failure.getMessage());
         }
     }
 

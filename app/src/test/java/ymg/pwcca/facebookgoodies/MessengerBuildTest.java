@@ -9,6 +9,13 @@ public final class MessengerBuildTest {
         assertEquals(MessengerBuild.UNSUPPORTED, MessengerBuild.identify("589.0.0.118.98", 347826164L));
         assertEquals(MessengerBuild.UNSUPPORTED, MessengerBuild.identify("589.0.0.118.97", 347826165L));
     }
+    @Test public void identifiesOnlyTheExact591Build() {
+        assertEquals(MessengerBuild.MESSENGER_591, MessengerBuild.identify("591.1.0.72.94", 348119570L));
+        assertEquals(MessengerBuild.UNSUPPORTED, MessengerBuild.identify("591.1.0.72.94", 348119569L));
+        assertEquals(MessengerBuild.UNSUPPORTED, MessengerBuild.identify("591.1.0.71.94", 348119570L));
+        assertEquals(true, MessengerBuild.MESSENGER_591.usesGroupedRows());
+    }
+
 
     @Test public void identifiesOnlyTheExact588MaintenanceBuild() {
         assertEquals(MessengerBuild.MESSENGER_588_1, MessengerBuild.identify("588.1.0.66.98", 347617585L));

@@ -26,7 +26,8 @@ final class VideoAdHooks587 {
             attempt("reels-completion", state, () -> sharedReelsCompletion(loader, state));
         } else {
             attempt("reels-completion", state, () -> reelsCompletion(loader, "X.0Uk0", state));
-            attempt("reels-completion-inherited", state, () -> reelsCompletion(loader, "X.0Uk1", state));
+            if (!loader.is592())
+                attempt("reels-completion-inherited", state, () -> reelsCompletion(loader, "X.0Uk1", state));
         }
         VideoAdMetadataHooks587.install(loader, state);
         attempt("reels-banner", state, () -> reelsBanner(loader, state));
@@ -135,7 +136,7 @@ final class VideoAdHooks587 {
 
     private static void attempt(String point, HostState state, Install install) {
         try { install.run(); }
-        catch (ReflectiveOperationException | RuntimeException | LinkageError failed) { state.failure(point); }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError failed) { state.failure(point + " " + failed.getClass().getSimpleName() + ": " + failed.getMessage()); }
     }
 
     @FunctionalInterface private interface Install { void run() throws ReflectiveOperationException; }

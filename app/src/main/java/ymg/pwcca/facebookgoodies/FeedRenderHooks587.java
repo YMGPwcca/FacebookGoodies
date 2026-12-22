@@ -10,7 +10,7 @@ import de.robv.android.xposed.XposedBridge;
 final class FeedRenderHooks587 {
     static void install(FacebookHostBindings loader, FeedClassifier587 classifier, HostState state) {
         try { installBindings(loader, classifier, state); }
-        catch (ReflectiveOperationException | RuntimeException | LinkageError failed) { state.failure("feed-render"); }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError failed) { state.failure("feed-render " + failed.getClass().getSimpleName() + ": " + failed.getMessage()); }
     }
     private static void installBindings(FacebookHostBindings loader, FeedClassifier587 classifier, HostState state) throws ReflectiveOperationException {
         Class<?> component = loader.type("X.02cj");

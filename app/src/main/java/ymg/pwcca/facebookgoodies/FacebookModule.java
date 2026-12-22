@@ -51,7 +51,8 @@ public final class FacebookModule implements IXposedHookLoadPackage {
         else if (build == FacebookBuild.FACEBOOK_585) install585(app, loader, state, build);
         else if (build == FacebookBuild.FACEBOOK_586) install586(app, loader, state, build);
         else if (build == FacebookBuild.FACEBOOK_587 || build == FacebookBuild.FACEBOOK_588
-                || build == FacebookBuild.FACEBOOK_589 || build == FacebookBuild.FACEBOOK_590)
+                || build == FacebookBuild.FACEBOOK_589 || build == FacebookBuild.FACEBOOK_590
+                || build == FacebookBuild.FACEBOOK_592)
             installSharedFacebookHooks(app, new FacebookHostBindings(loader, build), state);
         else install584(app, loader, state, build);
         try { PrivacyHooks.install(loader, state); } catch (RuntimeException | LinkageError failure) { state.failure("privacy-install"); }
@@ -90,7 +91,7 @@ public final class FacebookModule implements IXposedHookLoadPackage {
         VideoDownloadHooks586.install(app, loader, state);
     }
     private static void installSharedFacebookHooks(Application app, FacebookHostBindings loader, HostState state) {
-        try { AdHooks587.install(loader, state); } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { state.failure("feed-install"); }
+        try { AdHooks587.install(loader, state); } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { state.failure("feed-install " + failure.getClass().getSimpleName() + ": " + failure.getMessage()); }
         VideoAdHooks587.install(loader, state);
         FeedContentHooks587.install(loader, state);
         VideoDownloadHooks587.install(app, loader, state);

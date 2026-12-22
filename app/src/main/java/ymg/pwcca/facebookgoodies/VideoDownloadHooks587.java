@@ -29,7 +29,7 @@ final class VideoDownloadHooks587 {
 
     static void install(Application app, FacebookHostBindings loader, HostState state) {
         try { new VideoDownloadHooks587(app, loader, state).install(app, loader); }
-        catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { state.failure("download-install"); }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { state.failure("download-install " + failure.getClass().getSimpleName() + ": " + failure.getMessage()); }
     }
 
     private VideoDownloadHooks587(Application app, FacebookHostBindings loader, HostState state) throws ReflectiveOperationException {

@@ -64,7 +64,7 @@ final class DownloadSidebarHooks587 {
                     param.setResult(row.aboveMore(renderContext.get(param.args[0]), param.getResult()));
                     state.downloadSidebarRows.incrementAndGet();
                 } catch (ReflectiveOperationException | RuntimeException failure) {
-                    state.failure("download-sidebar-reels");
+                    state.failure("download-sidebar-reels " + describe(failure));
                 }
             }
         };
@@ -85,7 +85,7 @@ final class DownloadSidebarHooks587 {
                     param.setResult(row.aboveMore(renderContext.get(param.args[0]), param.getResult()));
                     state.downloadSidebarRows.incrementAndGet();
                 } catch (ReflectiveOperationException | RuntimeException failure) {
-                    state.failure("download-sidebar-dynamic");
+                    state.failure("download-sidebar-dynamic " + describe(failure));
                 }
             }
         };
@@ -119,7 +119,7 @@ final class DownloadSidebarHooks587 {
                     if (!param.hasThrowable() && state.options.downloads && active.more != null && insert(param.getResult(), active, 0))
                         state.downloadSidebarRows.incrementAndGet();
                 } catch (ReflectiveOperationException | RuntimeException failure) {
-                    state.failure("download-sidebar-video");
+                    state.failure("download-sidebar-video " + describe(failure));
                 } finally {
                     if (active.previous == null) scope.remove(); else scope.set(active.previous);
                 }
@@ -148,6 +148,16 @@ final class DownloadSidebarHooks587 {
         XposedBridge.hookMethod(method, callback);
         state.hooks.incrementAndGet();
         state.downloadHooks.incrementAndGet();
+    }
+
+    private static String describe(Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+        StackTraceElement[] trace = cause.getStackTrace();
+        String detail = cause.getClass().getSimpleName();
+        if (cause.getMessage() != null) detail += ": " + cause.getMessage();
+        if (trace.length > 0) detail += " at " + trace[0];
+        return detail;
     }
 
     private static final class Scope {

@@ -2,7 +2,7 @@ package ymg.pwcca.facebookgoodies;
 
 enum FacebookBuild {
     FACEBOOK_582, FACEBOOK_583, FACEBOOK_584, FACEBOOK_584_476015532, FACEBOOK_585, FACEBOOK_586, FACEBOOK_587,
-    FACEBOOK_588, FACEBOOK_589, FACEBOOK_590, UNSUPPORTED;
+    FACEBOOK_588, FACEBOOK_589, FACEBOOK_590, FACEBOOK_592, UNSUPPORTED;
 
     static FacebookBuild identify(String versionName, long versionCode) {
         if ("582.0.0.50.54".equals(versionName) && versionCode == 475417129L)
@@ -27,6 +27,8 @@ enum FacebookBuild {
             return FACEBOOK_590;
         if ("590.1.0.55.111".equals(versionName) && versionCode == 708024990L)
             return FACEBOOK_590;
+        if ("592.0.0.1.55".equals(versionName) && versionCode == 708208876L)
+            return FACEBOOK_592;
         return UNSUPPORTED;
     }
 

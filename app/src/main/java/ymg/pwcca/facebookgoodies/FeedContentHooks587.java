@@ -35,7 +35,7 @@ final class FeedContentHooks587 {
             });
             registered(state);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failed) {
-            state.failure("top-stories-" + name);
+            state.failure("top-stories-" + name + " " + failed.getClass().getSimpleName() + ": " + failed.getMessage());
         }
     }
 
@@ -71,7 +71,7 @@ final class FeedContentHooks587 {
             });
             registered(state);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failed) {
-            state.failure(point + "-install");
+            state.failure(point + "-install " + failed.getClass().getSimpleName() + ": " + failed.getMessage());
         }
     }
 

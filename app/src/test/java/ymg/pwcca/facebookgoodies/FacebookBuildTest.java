@@ -37,4 +37,9 @@ public final class FacebookBuildTest {
         assertEquals(FacebookBuild.UNSUPPORTED, FacebookBuild.identify("588.0.0.42.55", 707615135L));
         assertEquals(FacebookBuild.UNSUPPORTED, FacebookBuild.identify("588.0.0.42.54", 707615136L));
     }
+    @Test public void identifiesOnlyTheExact592Build() {
+        assertEquals(FacebookBuild.FACEBOOK_592, FacebookBuild.identify("592.0.0.1.55", 708208876L));
+        assertEquals(FacebookBuild.UNSUPPORTED, FacebookBuild.identify("592.0.0.1.55", 708208875L));
+        assertEquals(FacebookBuild.UNSUPPORTED, FacebookBuild.identify("592.0.0.1.54", 708208876L));
+    }
 }

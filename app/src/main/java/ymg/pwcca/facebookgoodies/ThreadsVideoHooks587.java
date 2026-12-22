@@ -13,10 +13,10 @@ import de.robv.android.xposed.XposedBridge;
 final class ThreadsVideoHooks587 {
     static void install(FacebookHostBindings loader, HostState state) {
         try {
-            if (loader.is589() || loader.is590()) installPagerItems(loader, state);
+            if (loader.is589() || loader.is590() || loader.is592()) installPagerItems(loader, state);
             else installResponse(loader, state);
         }
-        catch (ReflectiveOperationException | RuntimeException | LinkageError failed) { state.failure("threads-video-response-install"); }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError failed) { state.failure("threads-video-response-install " + failed.getClass().getSimpleName() + ": " + failed.getMessage()); }
     }
 
     private static void installPagerItems(FacebookHostBindings loader, HostState state)
@@ -53,7 +53,7 @@ final class ThreadsVideoHooks587 {
     }
 
     private static List<Method> pagerEntries(FacebookHostBindings loader) throws ReflectiveOperationException {
-        if (loader.is590()) {
+        if (loader.is590() || loader.is592()) {
             Class<?> store = loader.type("X.06DB");
             return List.of(
                     method(loader, store, "A01", Integer.class, store, Collection.class, List.class, java.util.Map.class),

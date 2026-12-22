@@ -18,6 +18,7 @@ These hooks target Facebook for Android (`com.facebook.katana`):
 | **589.0.0.103.55** | **707827228** | Android 11 |
 | **590.0.0.54.111** | **708024687** | Android 11 |
 | **590.1.0.55.111** | **708024990** | Android 11 |
+| **592.0.0.1.55** | **708208876** | Android 11 |
 
 ## Messenger
 
@@ -30,6 +31,7 @@ These hooks target Facebook for Android (`com.facebook.katana`):
 | **588.1.0.66.98** | **347617585** | Android 9 |
 | **589.0.0.118.98** | **347826165** | Android 9 |
 | **590.0.0.61.199** | **348023593** | Android 9 |
+| **591.1.0.72.94** | **348119570** | Android 9 |
 
 Add Messenger to the module's LSPosed scope separately.
 
